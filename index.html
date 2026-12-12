@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="تكلفة التروللي">
+    <title>برنامج حساب تكلفة التروللي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap');
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #f1f5f9;
+        }
+        @media print {
+            body { background: white !important; }
+            .no-print { display: none !important; }
+            .print-card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+        }
+    </style>
+</head>
+<body class="p-3 md:p-6 text-slate-800">
+    <div class="max-w-6xl mx-auto space-y-5">
+        
+        <!-- الهيدر -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col md:flex-row justify-between items-center gap-4 print-card">
+            <div>
+                <h1 class="text-2xl md:text-3xl font-extrabold text-slate-900">لوحة حساب تكلفة تصنيع التروللي</h1>
+                <p class="text-slate-500 text-sm mt-1">تحليل الخامات، تكلفة صب الخامة، عدد الورديات، والأرباح</p>
+            </div>
+            <div class="flex flex-wrap gap-2 no-print">
+                <button type="button" onclick="resetValues()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-sm font-bold transition">
+                    استعادة الافتراضيات
+                </button>
+                <button type="button" onclick="window.print()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-md transition">
+                    🖨️ طباعة التقرير / PDF
+                </button>
+            </div>
+        </div>
+
+        <!-- اختيار حالة التصنيع -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col sm:flex-row items-center justify-between gap-4 print-card">
+            <div class="flex items-center gap-3 w-full sm:w-auto">
+                <span class="bg-indigo-100 text-indigo-700 p-2.5 rounded-xl font-bold text-sm">حالة التصنيع:</span>
+                <select id="mode" onchange="calculate()" class="flex-1 sm:w-80 bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-800 font-bold focus:ring-2 focus:ring-indigo-500 outline-none">
+                    <option value="1">تروللي كامل (أذرع + بكرات + مسامير وبلي)</option>
+                    <option value="2">تصنيع أذرع فقط</option>
+                    <option value="3">تصنيع بكرات (عجل) فقط</option>
+                </select>
+            </div>
+            <div id="shift_info_badge" class="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-2 rounded-lg">
+                إنتاج الوردية (12 ساعة) محسوب تلقائياً
+            </div>
+        </div>
+
+        <!-- البطاقة السوداء المجمعة (التشغيل والخامات والورديات) -->
+        <div class="bg-slate-900 text-white rounded-2xl shadow-lg p-5 md:p-6 print-card">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+                <h2 class="text-base md:text-lg font-bold text-amber-400">ملخص التشغيل والخامات والورديات</h2>
+                <span class="text-xs text-slate-400">بيانات الإنتاج الفعلية</span>
+            </div>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-4">
+                    <div class="text-xs text-slate-400 font-semibold mb-1">إجمالي تكلفة الخامة</div>
+                    <div id="black_raw_cost" class="text-xl md:text-2xl font-extrabold text-white">0.00 ج.م</div>
+                    <div id="black_raw_note" class="text-[11px] text-slate-400 mt-1">عدد الشكاير المشتراة</div>
+                </div>
+                <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-4">
+                    <div class="text-xs text-slate-400 font-semibold mb-1">تكلفة صب الخامة</div>
+                    <div id="black_casting_cost" class="text-xl md:text-2xl font-extrabold text-amber-400">0.00 ج.م</div>
+                    <div class="text-[11px] text-slate-400 mt-1">تشغيل الماكينات والورديات</div>
+                </div>
+                <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-4">
+                    <div class="text-xs text-slate-400 font-semibold mb-1">إجمالي عدد الورديات</div>
+                    <div id="black_shifts_count" class="text-xl md:text-2xl font-extrabold text-sky-400">0.00 وردية</div>
+                    <div class="text-[11px] text-slate-400 mt-1">الوردية = 12 ساعة</div>
+                </div>
+                <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-4">
+                    <div class="text-xs text-slate-400 font-semibold mb-1">عدد ساعات الورديات</div>
+                    <div id="black_total_hours" class="text-xl md:text-2xl font-extrabold text-emerald-400">0.0 ساعة</div>
+                    <div class="text-[11px] text-slate-400 mt-1">إجمالي زمن التشغيل المطلوب</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- البطاقة المجمعة للتكلفة الكلية والمصروفات والأرباح -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 print-card">
+            <h2 class="text-base font-bold text-slate-800 border-b border-slate-100 pb-3 mb-4">الملخص المالي المجمع (التكلفة والمصروفات والربح)</h2>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-center">
+                    <div class="text-xs text-slate-500 font-bold mb-1">التكلفة الكلية للإنتاج</div>
+                    <div id="res_total_cost" class="text-lg font-extrabold text-slate-900">0.00</div>
+                    <div id="res_unit_cost" class="text-xs text-
