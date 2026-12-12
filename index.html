@@ -93,4 +93,293 @@
                 <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-center">
                     <div class="text-xs text-slate-500 font-bold mb-1">التكلفة الكلية للإنتاج</div>
                     <div id="res_total_cost" class="text-lg font-extrabold text-slate-900">0.00</div>
-                    <div id="res_unit_cost" class="text-xs text-
+                    <div id="res_unit_cost" class="text-xs text-slate-500 mt-1">للوحدة: 0.00</div>
+                </div>
+                <div class="bg-orange-50 border border-orange-200 rounded-xl p-3.5 text-center">
+                    <div class="text-xs text-orange-700 font-bold mb-1">المصروفات (النقل والمشال)</div>
+                    <div id="res_expenses" class="text-lg font-extrabold text-orange-800">0.00</div>
+                    <div class="text-xs text-orange-600 mt-1">مصاريف إضافية</div>
+                </div>
+                <div class="bg-blue-50 border border-blue-200 rounded-xl p-3.5 text-center">
+                    <div class="text-xs text-blue-700 font-bold mb-1">إجمالي المبيعات</div>
+                    <div id="res_sales" class="text-lg font-extrabold text-blue-800">0.00</div>
+                    <div id="res_unit_sale" class="text-xs text-blue-600 mt-1">سعر الوحدة: 0.00</div>
+                </div>
+                <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 text-center">
+                    <div class="text-xs text-emerald-700 font-bold mb-1">صافي الربح الإجمالي</div>
+                    <div id="res_total_profit" class="text-lg font-extrabold text-emerald-700">0.00</div>
+                    <div id="res_unit_profit" class="text-xs text-emerald-600 mt-1">ربح الوحدة: 0.00</div>
+                </div>
+                <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3.5 text-center col-span-2 sm:col-span-1">
+                    <div class="text-xs text-indigo-700 font-bold mb-1">نسبة هامش الربح</div>
+                    <div id="res_margin" class="text-lg font-extrabold text-indigo-700">0.00%</div>
+                    <div class="text-xs text-indigo-500 mt-1">من إجمالي المبيعات</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- المدخلات + الرسم البياني -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <!-- قسم المدخلات -->
+            <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 print-card">
+                <h2 class="text-base font-bold text-slate-800 border-b border-slate-100 pb-3 mb-4">مدخلات التشغيل والأسعار (قابلة للتعديل)</h2>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3" id="inputs-container"></div>
+            </div>
+
+            <!-- قسم الرسم البياني (Chart) -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between print-card">
+                <h2 class="text-base font-bold text-slate-800 border-b border-slate-100 pb-3 mb-4">توزيع هيكل التكاليف (Chart)</h2>
+                <div class="relative w-full h-64 flex items-center justify-center">
+                    <canvas id="costChart"></canvas>
+                </div>
+                <div class="text-center text-xs text-slate-400 mt-3">يوضح نسبة كل بند من إجمالي التكلفة الكلية</div>
+            </div>
+        </div>
+
+        <!-- الجدول التفصيلي -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden print-card">
+            <div class="p-4 border-b border-slate-100 bg-slate-50">
+                <h2 class="text-base font-bold text-slate-800">التفصيل المحاسبي لبنود التكلفة</h2>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-right border-collapse">
+                    <thead>
+                        <tr class="bg-slate-100 text-slate-700 text-xs uppercase border-b">
+                            <th class="p-3.5">بند التكلفة</th>
+                            <th class="p-3.5 text-center">القيمة (جنيه)</th>
+                            <th class="p-3.5 text-center">النسبة من التكلفة</th>
+                            <th class="p-3.5 text-center">ملاحظات وتفاصيل الكمية</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body" class="text-sm text-slate-700 divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const fields = [
+            { id: "quantity", label: "الكمية المطلوبة (وحدة)", default: "1000", group: "all" },
+            { id: "sale_price", label: "سعر بيع الوحدة (ج)", default: "200", group: "all" },
+            { id: "shift_cost", label: "تكلفة الوردية 12 ساعة (ج)", default: "2000", group: "all" },
+            { id: "transport", label: "النقل والمشال (ج)", default: "1000", group: "all" },
+            { id: "bag_weight", label: "وزن الشيكارة (كجم)", default: "25", group: "all" },
+            
+            { id: "arm_price", label: "سعر خامة الذراع/كجم (ج)", default: "175", group: "arm" },
+            { id: "arm_weight", label: "وزن زوج الأذرع (كجم)", default: "0.11", group: "arm" },
+            { id: "arm_time", label: "زمن صب الأذرع (دقيقة)", default: "8.57", group: "arm" },
+
+            { id: "wheel_price", label: "سعر خامة العجل/كجم (ج)", default: "165", group: "wheel" },
+            { id: "wheel_weight", label: "وزن زوج العجل (كجم)", default: "0.073", group: "wheel" },
+            { id: "wheel_time", label: "زمن صب العجل (دقيقة)", default: "8.57", group: "wheel" },
+
+            { id: "screw_count", label: "عدد المسامير للتروللي", default: "2", group: "acc" },
+            { id: "screw_price", label: "سعر المسمار بالصامولة (ج)", default: "7.5", group: "acc" },
+            { id: "bearing_count", label: "عدد البلي للتروللي", default: "56", group: "acc" },
+            { id: "bearing_price", label: "سعر البلية الواحدة (ج)", default: "0.25", group: "acc" }
+        ];
+
+        let costChart = null;
+
+        function initInputs() {
+            const container = document.getElementById("inputs-container");
+            container.innerHTML = "";
+            fields.forEach(f => {
+                container.innerHTML += `
+                    <div id="wrap_${f.id}" class="bg-slate-50 p-2.5 rounded-xl border border-slate-200 transition">
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">${f.label}</label>
+                        <input type="number" step="any" id="${f.id}" value="${f.default}" oninput="calculate()" class="w-full bg-white border border-slate-300 rounded-lg p-1.5 text-center font-bold text-sm text-slate-900 focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                `;
+            });
+            calculate();
+        }
+
+        function getVal(id) {
+            const el = document.getElementById(id);
+            return el ? (parseFloat(el.value) || 0) : 0;
+        }
+
+        function formatMoney(num) {
+            return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function updateChart(labels, data, colors) {
+            const ctx = document.getElementById('costChart').getContext('2d');
+            if (costChart) {
+                costChart.destroy();
+            }
+            costChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: colors,
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                font: { family: 'Cairo', size: 11, weight: 'bold' },
+                                padding: 12
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function calculate() {
+            const mode = parseInt(document.getElementById("mode").value);
+            
+            fields.forEach(f => {
+                const wrap = document.getElementById(`wrap_${f.id}`);
+                if (!wrap) return;
+                if (f.group === "all") wrap.style.display = "block";
+                else if (f.group === "arm") wrap.style.display = (mode === 1 || mode === 2) ? "block" : "none";
+                else if (f.group === "wheel") wrap.style.display = (mode === 1 || mode === 3) ? "block" : "none";
+                else if (f.group === "acc") wrap.style.display = (mode === 1) ? "block" : "none";
+            });
+
+            const q = getVal("quantity");
+            const shift_minutes = 12 * 60;
+
+            const arm_time = getVal("arm_time") || 1;
+            const wheel_time = getVal("wheel_time") || 1;
+
+            const arm_pairs_per_shift = shift_minutes / arm_time;
+            const wheel_pairs_per_shift = shift_minutes / wheel_time;
+
+            let arm_shifts = (mode === 1 || mode === 2) ? (q / arm_pairs_per_shift) : 0;
+            let wheel_shifts = (mode === 1 || mode === 3) ? (q / wheel_pairs_per_shift) : 0;
+
+            const arm_raw_needed = (mode === 1 || mode === 2) ? (q * getVal("arm_weight")) : 0;
+            const wheel_raw_needed = (mode === 1 || mode === 3) ? (q * getVal("wheel_weight")) : 0;
+
+            const bag_w = getVal("bag_weight") || 1;
+            const arm_bags = (mode === 1 || mode === 2) ? Math.ceil(arm_raw_needed / bag_w) : 0;
+            const wheel_bags = (mode === 1 || mode === 3) ? Math.ceil(wheel_raw_needed / bag_w) : 0;
+
+            let arm_raw_cost = arm_bags * bag_w * getVal("arm_price");
+            let wheel_raw_cost = wheel_bags * bag_w * getVal("wheel_price");
+
+            let arm_casting_cost = arm_shifts * getVal("shift_cost");
+            let wheel_casting_cost = wheel_shifts * getVal("shift_cost");
+
+            let screws_cost = (mode === 1) ? (q * getVal("screw_count") * getVal("screw_price")) : 0;
+            let bearings_cost = (mode === 1) ? (q * getVal("bearing_count") * getVal("bearing_price")) : 0;
+            let transport_cost = getVal("transport");
+
+            const total_raw_cost = arm_raw_cost + wheel_raw_cost;
+            const total_casting_cost = arm_casting_cost + wheel_casting_cost;
+            const total_shifts = arm_shifts + wheel_shifts;
+            const total_hours = total_shifts * 12;
+
+            document.getElementById("black_raw_cost").innerText = formatMoney(total_raw_cost) + " ج.م";
+            document.getElementById("black_raw_note").innerText = `إجمالي الشكاير: ${arm_bags + wheel_bags} شيكارة`;
+            document.getElementById("black_casting_cost").innerText = formatMoney(total_casting_cost) + " ج.م";
+            document.getElementById("black_shifts_count").innerText = total_shifts.toFixed(2) + " وردية";
+            document.getElementById("black_total_hours").innerText = total_hours.toFixed(1) + " ساعة";
+
+            const total_cost = total_raw_cost + total_casting_cost + screws_cost + bearings_cost + transport_cost;
+            const unit_cost = q > 0 ? total_cost / q : 0;
+            const sale_price = getVal("sale_price");
+            const sales = q * sale_price;
+            const profit = sales - total_cost;
+            const unit_profit = sale_price - unit_cost;
+            const margin = sales > 0 ? (profit / sales) * 100 : 0;
+
+            document.getElementById("res_total_cost").innerText = formatMoney(total_cost) + " ج.م";
+            document.getElementById("res_unit_cost").innerText = `تكلفة الوحدة: ${formatMoney(unit_cost)}`;
+            document.getElementById("res_expenses").innerText = formatMoney(transport_cost) + " ج.م";
+            document.getElementById("res_sales").innerText = formatMoney(sales) + " ج.م";
+            document.getElementById("res_unit_sale").innerText = `سعر الوحدة: ${formatMoney(sale_price)}`;
+            
+            const profitEl = document.getElementById("res_total_profit");
+            profitEl.innerText = formatMoney(profit) + " ج.م";
+            profitEl.className = profit < 0 ? "text-lg font-extrabold text-red-600" : "text-lg font-extrabold text-emerald-700";
+            
+            document.getElementById("res_unit_profit").innerText = `ربح الوحدة: ${formatMoney(unit_profit)}`;
+            document.getElementById("res_margin").innerText = margin.toFixed(2) + "%";
+
+            let rows = [];
+            let chartLabels = [];
+            let chartData = [];
+            let chartColors = [];
+
+            if (mode === 1 || mode === 2) {
+                rows.push({ name: "خامة الأذرع", amount: arm_raw_cost, note: `${arm_raw_needed.toFixed(2)} كجم فعلي / ${arm_bags} شيكارة` });
+                rows.push({ name: "تكلفة صب الأذرع", amount: arm_casting_cost, note: `${arm_shifts.toFixed(2)} وردية (${(arm_shifts*12).toFixed(1)} ساعة)` });
+            }
+            if (mode === 1 || mode === 3) {
+                rows.push({ name: "خامة العجل (البكرات)", amount: wheel_raw_cost, note: `${wheel_raw_needed.toFixed(2)} كجم فعلي / ${wheel_bags} شيكارة` });
+                rows.push({ name: "تكلفة صب العجل (البكرات)", amount: wheel_casting_cost, note: `${wheel_shifts.toFixed(2)} وردية (${(wheel_shifts*12).toFixed(1)} ساعة)` });
+            }
+            if (mode === 1) {
+                rows.push({ name: "المسامير والصواميل", amount: screws_cost, note: `${(q * getVal("screw_count")).toLocaleString()} قطعة` });
+                rows.push({ name: "البلي", amount: bearings_cost, note: `${(q * getVal("bearing_count")).toLocaleString()} بلية` });
+            }
+            rows.push({ name: "المصروفات (النقل والمشال)", amount: transport_cost, note: "مصاريف نقل الكمية بالكامل" });
+
+            if (total_raw_cost > 0) {
+                chartLabels.push("تكلفة الخامات");
+                chartData.push(total_raw_cost);
+                chartColors.push("#1e293b");
+            }
+            if (total_casting_cost > 0) {
+                chartLabels.push("تكلفة صب الخامة");
+                chartData.push(total_casting_cost);
+                chartColors.push("#f59e0b");
+            }
+            if (screws_cost + bearings_cost > 0) {
+                chartLabels.push("المسامير والبلي");
+                chartData.push(screws_cost + bearings_cost);
+                chartColors.push("#4f46e5");
+            }
+            if (transport_cost > 0) {
+                chartLabels.push("النقل والمشال");
+                chartData.push(transport_cost);
+                chartColors.push("#10b981");
+            }
+
+            updateChart(chartLabels, chartData, chartColors);
+
+            const tbody = document.getElementById("table-body");
+            tbody.innerHTML = "";
+            rows.forEach(r => {
+                const pct = total_cost > 0 ? ((r.amount / total_cost) * 100).toFixed(1) : "0.0";
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="p-3.5 font-bold text-slate-800">${r.name}</td>
+                        <td class="p-3.5 text-center font-extrabold text-slate-900">${formatMoney(r.amount)} ج.م</td>
+                        <td class="p-3.5 text-center text-xs font-bold text-indigo-600">${pct}%</td>
+                        <td class="p-3.5 text-center text-slate-500 text-xs">${r.note}</td>
+                    </tr>
+                `;
+            });
+
+            document.getElementById("shift_info_badge").innerText = 
+                `إنتاج الوردية (12 ساعة): الأذرع ${arm_pairs_per_shift.toFixed(1)} زوج | العجل ${wheel_pairs_per_shift.toFixed(1)} زوج`;
+        }
+
+        function resetValues() {
+            fields.forEach(f => {
+                const el = document.getElementById(f.id);
+                if (el) el.value = f.default;
+            });
+            document.getElementById("mode").value = "1";
+            calculate();
+        }
+
+        window.onload = initInputs;
+    </script>
+</body>
+</html>
