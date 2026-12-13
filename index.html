@@ -16,9 +16,23 @@
             background-color: #f1f5f9;
         }
         @media print {
-            body { background: white !important; }
-            .no-print { display: none !important; }
-            .print-card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+            @page {
+                size: A4 portrait;
+                margin: 10mm;
+            }
+            body {
+                background: #ffffff !important;
+                color: #0f172a !important;
+                padding: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-card {
+                box-shadow: none !important;
+                border: 1px solid #cbd5e1 !important;
+                break-inside: avoid;
+            }
         }
     </style>
 </head>
@@ -29,30 +43,38 @@
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col md:flex-row justify-between items-center gap-4 print-card">
             <div>
                 <h1 class="text-2xl md:text-3xl font-extrabold text-slate-900">لوحة حساب تكلفة تصنيع التروللي</h1>
-                <p class="text-slate-500 text-sm mt-1">فصل كامل للأذرع والبكرات، مزامنة للتروللي الكامل، وحفظ مستقل لكل وضع</p>
+                <p class="text-slate-500 text-sm mt-1">فصل كامل للأذرع والبكرات، مزامنة للتروللي الكامل، وحفظ مباشر فوري</p>
                 <div class="flex flex-wrap gap-4 mt-2 text-xs font-bold text-slate-600">
                     <span>العميل: <strong id="header_client_display" class="text-indigo-700">—</strong></span>
                     <span>التاريخ: <strong id="header_date_display" class="text-indigo-700">—</strong></span>
                 </div>
             </div>
             <div class="flex flex-wrap gap-2 no-print">
-                <button type="button" id="save_mode_btn" onclick="saveCurrentModeData()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-md transition">
-                    💾 حفظ النهائي للثلاث صفحات
+                <button type="button" id="save_mode_btn" onclick="saveDirect()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-md transition">
+                    💾 حفظ
                 </button>
                 <button type="button" onclick="clearAllInputs()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-4 py-2.5 rounded-xl text-sm font-bold transition">
-                    🗑️ Clear (مسح الكل)
+                    🗑️ Clear
                 </button>
                 <button type="button" onclick="resetValues()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-sm font-bold transition">
                     استعادة الافتراضيات
                 </button>
-                <button type="button" onclick="window.print()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-md transition">
+                <button type="button" id="print_btn" onclick="triggerPrint()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-md transition">
                     🖨️ طباعة / PDF
                 </button>
             </div>
         </div>
 
         <!-- تنبيه الحفظ -->
-        <div id="save_toast" class="hidden bg-emerald-600 text-white text-center text-sm font-bold py-2.5 px-4 rounded-xl shadow transition"></div>
+        <div id="save_toast" class="hidden bg-emerald-600 text-white text-center text-sm font-bold py-2.5 px-4 rounded-xl shadow transition no-print"></div>
+
+        <!-- العملاء المحفوظون -->
+        <div id="saved_clients_bar" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-3.5 print-card no-print">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-bold text-slate-500">العملاء المحفوظون:</span>
+                <div id="saved_clients_list" class="flex flex-wrap gap-2"></div>
+            </div>
+        </div>
 
         <!-- اختيار حالة التصنيع -->
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col sm:flex-row items-center justify-between gap-4 print-card">
@@ -142,7 +164,7 @@
                     </span>
                 </div>
 
-                <!-- بيانات العميل والتاريخ (تظهر في الثلاث صفحات) -->
+                <!-- بيانات العميل والتاريخ -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4 pb-4 border-b border-slate-100">
                     <div class="bg-amber-50/70 p-2.5 rounded-xl border border-amber-200">
                         <label class="block text-[11px] font-bold text-amber-900 mb-1">اسم العميل</label>
@@ -195,7 +217,8 @@
     </div>
 
     <script>
-        const STORAGE_KEY = "trolley_calculator_saved_v4";
+        const STORAGE_KEY = "trolley_calculator_saved_v6";
+        const CLIENTS_KEY = "trolley_calculator_clients_v6";
 
         const fields = [
             { id: "quantity", label: "الكمية المطلوبة (عدد التروليات)", default: "1000", group: "trolley_only", core: true },
@@ -264,7 +287,25 @@
             clearTimeout(window._toastTimer);
             window._toastTimer = setTimeout(() => {
                 toast.classList.add("hidden");
-            }, 3000);
+            }, 2200);
+        }
+
+        function triggerPrint() {
+            try {
+                if (typeof costChart !== "undefined" && costChart) {
+                    costChart.resize();
+                }
+                window.print();
+            } catch (e) {
+                const printWin = window.open("", "_blank");
+                if (printWin) {
+                    const content = document.body.innerHTML;
+                    printWin.document.write(`<html lang="ar" dir="rtl"><head><title>طباعة التقرير</title></head><body>${content}</body></html>`);
+                    printWin.document.close();
+                    printWin.focus();
+                    printWin.print();
+                }
+            }
         }
 
         function updateMetaDisplay() {
@@ -284,27 +325,20 @@
             if (tDate) tDate.innerText = dateText;
         }
 
-        function updateSaveButtonUI(mode) {
-            const btn = document.getElementById("save_mode_btn");
+        function updateModeLabels(mode) {
             const secTitle = document.getElementById("inputs_section_title");
             const secBadge = document.getElementById("inputs_section_badge");
             const blackTitle = document.getElementById("black_card_title");
 
             if (mode === 1) {
-                btn.innerText = "💾 حفظ النهائي للثلاث صفحات (التروللي الكامل)";
-                btn.className = "bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-md transition";
                 secTitle.innerText = "مدخلات التروللي الكامل والأذرع والبكر (مزامنة تلقائية)";
                 secBadge.innerText = "تروللي كامل";
                 blackTitle.innerText = "ملخص التشغيل والخامات والورديات (تروللي كامل)";
             } else if (mode === 2) {
-                btn.innerText = "💾 حفظ بيانات الأذرع فقط";
-                btn.className = "bg-amber-600 hover:bg-amber-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-md transition";
                 secTitle.innerText = "مدخلات تصنيع الأذرع فقط";
                 secBadge.innerText = "أذرع فقط";
                 blackTitle.innerText = "ملخص التشغيل والخامات والورديات (الأذرع فقط)";
             } else if (mode === 3) {
-                btn.innerText = "💾 حفظ بيانات العجلات فقط";
-                btn.className = "bg-sky-600 hover:bg-sky-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-md transition";
                 secTitle.innerText = "مدخلات تصنيع البكرات (العجل) فقط";
                 secBadge.innerText = "بكرات (عجل) فقط";
                 blackTitle.innerText = "ملخص التشغيل والخامات والورديات (البكرات فقط)";
@@ -320,39 +354,107 @@
             }
         }
 
-        function saveCurrentModeData() {
+        function getSavedClients() {
+            try {
+                const raw = localStorage.getItem(CLIENTS_KEY);
+                return raw ? JSON.parse(raw) : {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function renderSavedClientsBar() {
+            const bar = document.getElementById("saved_clients_bar");
+            const list = document.getElementById("saved_clients_list");
+            if (!bar || !list) return;
+
+            const clients = getSavedClients();
+            const names = Object.keys(clients);
+
+            if (!names.length) {
+                bar.classList.add("hidden");
+                list.innerHTML = "";
+                return;
+            }
+
+            bar.classList.remove("hidden");
+            list.innerHTML = names.map(name => {
+                const safeAttr = name.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+                return `<button type="button" onclick="loadClientRecord('${safeAttr}')" class="bg-slate-100 hover:bg-indigo-100 text-slate-800 hover:text-indigo-800 border border-slate-300 px-3 py-1 rounded-lg text-xs font-bold transition">${name}</button>`;
+            }).join("");
+        }
+
+        function loadClientRecord(clientName) {
+            const clients = getSavedClients();
+            const record = clients[clientName];
+            if (!record) return;
+
+            const clientEl = document.getElementById("client_name");
+            const dateEl = document.getElementById("entry_date");
+            const modeEl = document.getElementById("mode");
+
+            if (clientEl) clientEl.value = record.client_name || clientName;
+            if (dateEl && record.entry_date) dateEl.value = record.entry_date;
+            if (modeEl && record.mode) modeEl.value = record.mode;
+
+            fields.forEach(f => {
+                const el = document.getElementById(f.id);
+                if (el && record[f.id] !== undefined) {
+                    el.value = record[f.id];
+                }
+            });
+
+            runApp("load_client");
+            showToast("تم تحميل بيانات " + clientName);
+        }
+
+        // حفظ فوري مباشر بدون أي خيارات أو نوافذ
+        function saveDirect() {
             const mode = parseInt(document.getElementById("mode").value, 10);
             const saved = getSavedState();
+            const clientVal = (document.getElementById("client_name")?.value || "").trim();
+            const dateVal = document.getElementById("entry_date")?.value || "";
 
-            saved.client_name = document.getElementById("client_name")?.value || "";
-            saved.entry_date = document.getElementById("entry_date")?.value || "";
+            saved.client_name = clientVal;
+            saved.entry_date = dateVal;
+            saved.mode = String(mode);
 
             if (mode === 1) {
                 fields.forEach(f => {
                     const el = document.getElementById(f.id);
                     if (el) saved[f.id] = el.value;
                 });
-                saved.arm_only_qty = document.getElementById("quantity").value;
-                saved.wheel_only_qty = document.getElementById("quantity").value;
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
-                showToast("✅ تم حفظ النهائي للثلاث صفحات (العميل والتاريخ والتروللي الكامل والأذرع والبكرات)");
+                saved.arm_only_qty = document.getElementById("quantity")?.value || "";
+                saved.wheel_only_qty = document.getElementById("quantity")?.value || "";
             } else if (mode === 2) {
-                const armKeys = ["arm_only_qty", "arm_sale_price", "arm_weight", "arm_bags_input", "arm_price", "arm_time"];
+                const armKeys = ["arm_only_qty", "arm_sale_price", "arm_weight", "arm_bags_input", "arm_price", "arm_time", "shift_cost", "transport", "bag_weight"];
                 armKeys.forEach(k => {
                     const el = document.getElementById(k);
                     if (el) saved[k] = el.value;
                 });
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
-                showToast("✅ تم حفظ بيانات الأذرع فقط بنجاح");
             } else if (mode === 3) {
-                const wheelKeys = ["wheel_only_qty", "wheel_sale_price", "wheel_weight", "wheel_bags_input", "wheel_price", "wheel_time"];
+                const wheelKeys = ["wheel_only_qty", "wheel_sale_price", "wheel_weight", "wheel_bags_input", "wheel_price", "wheel_time", "shift_cost", "transport", "bag_weight"];
                 wheelKeys.forEach(k => {
                     const el = document.getElementById(k);
                     if (el) saved[k] = el.value;
                 });
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
-                showToast("✅ تم حفظ بيانات العجلات (البكرات) فقط بنجاح");
             }
+
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+
+            if (clientVal) {
+                const clients = getSavedClients();
+                const snapshot = { client_name: clientVal, entry_date: dateVal, mode: String(mode) };
+                fields.forEach(f => {
+                    const el = document.getElementById(f.id);
+                    if (el) snapshot[f.id] = el.value;
+                });
+                clients[clientVal] = snapshot;
+                localStorage.setItem(CLIENTS_KEY, JSON.stringify(clients));
+                renderSavedClientsBar();
+            }
+
+            showToast("تم الحفظ");
         }
 
         function onModeChange() {
@@ -416,7 +518,7 @@
 
                 const modeSelect = document.getElementById("mode");
                 const mode = modeSelect ? parseInt(modeSelect.value, 10) : 1;
-                updateSaveButtonUI(mode);
+                updateModeLabels(mode);
 
                 const isFull = (mode === 1);
                 const isArmOnly = (mode === 2);
@@ -683,8 +785,11 @@
 
             const clientEl = document.getElementById("client_name");
             const dateEl = document.getElementById("entry_date");
+            const modeEl = document.getElementById("mode");
+
             if (clientEl) clientEl.value = saved.client_name !== undefined ? saved.client_name : "";
             if (dateEl) dateEl.value = saved.entry_date !== undefined ? saved.entry_date : getTodayISO();
+            if (modeEl && saved.mode) modeEl.value = saved.mode;
 
             container.innerHTML = fields.map(f => {
                 const boxCls = f.core
@@ -701,6 +806,8 @@
                     </div>
                 `;
             }).join("");
+
+            renderSavedClientsBar();
             runApp("init");
         }
 
@@ -754,7 +861,7 @@
             const modeEl = document.getElementById("mode");
             if (modeEl) modeEl.value = "1";
             runApp("reset");
-            showToast("تمت استعادة القيم الافتراضية ومسح البيانات المحفوظة");
+            showToast("تمت الاستعادة");
         }
 
         if (document.readyState === "loading") {
