@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -49,7 +48,7 @@
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col sm:flex-row items-center justify-between gap-4 print-card">
             <div class="flex items-center gap-3 w-full sm:w-auto">
                 <span class="bg-indigo-100 text-indigo-700 p-2.5 rounded-xl font-bold text-sm">حالة التصنيع:</span>
-                <select id="mode" onchange="calculate('mode')" class="flex-1 sm:w-80 bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-800 font-bold focus:ring-2 focus:ring-indigo-500 outline-none">
+                <select id="mode" onchange="runApp('mode')" class="flex-1 sm:w-80 bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-800 font-bold focus:ring-2 focus:ring-indigo-500 outline-none">
                     <option value="1">تروللي كامل (أذرع + بكرات + مسامير وبلي)</option>
                     <option value="2">تصنيع أذرع فقط</option>
                     <option value="3">تصنيع بكرات (عجل) فقط</option>
@@ -169,27 +168,23 @@
 
     <script>
         const fields = [
-            // بيانات التروللي الكامل المباشرة
             { id: "quantity", label: "الكمية المطلوبة (عدد التروليات)", default: "1000", group: "all" },
             { id: "sale_price", label: "سعر بيع التروللي الكامل (ج)", default: "200", group: "all" },
             { id: "trolley_weight", label: "وزن خامة التروللي الكامل (كجم)", default: "0.183", group: "all" },
             { id: "trolley_bags_input", label: "إجمالي شكاير التروللي المشتراة", default: "8", group: "all" },
 
-            // بيانات الأذرع
             { id: "arm_sale_price", label: "سعر بيع الأذرع للتروللي (ج)", default: "110", group: "arm" },
             { id: "arm_weight", label: "وزن زوج الأذرع (كجم)", default: "0.11", group: "arm" },
             { id: "arm_bags_input", label: "عدد شكاير الأذرع المشتراة", default: "5", group: "arm" },
             { id: "arm_price", label: "سعر خامة الذراع/كجم (ج)", default: "175", group: "arm" },
             { id: "arm_time", label: "زمن صب الأذرع (دقيقة)", default: "8.57", group: "arm" },
 
-            // بيانات البكر (العجل)
             { id: "wheel_sale_price", label: "سعر بيع البكر للتروللي (ج)", default: "90", group: "wheel" },
             { id: "wheel_weight", label: "وزن زوج العجل (كجم)", default: "0.073", group: "wheel" },
             { id: "wheel_bags_input", label: "عدد شكاير البكر المشتراة", default: "3", group: "wheel" },
             { id: "wheel_price", label: "سعر خامة العجل/كجم (ج)", default: "165", group: "wheel" },
             { id: "wheel_time", label: "زمن صب العجل (دقيقة)", default: "8.57", group: "wheel" },
 
-            // بيانات التشغيل والمصاريف والإكسسوارات
             { id: "shift_cost", label: "تكلفة الوردية 12 ساعة (ج)", default: "2000", group: "all" },
             { id: "transport", label: "النقل والمشال (ج)", default: "1000", group: "all" },
             { id: "bag_weight", label: "وزن الشيكارة (كجم)", default: "25", group: "all" },
@@ -200,74 +195,45 @@
         ];
 
         let costChart = null;
-        let isSyncing = false;
+        let busyFlag = false;
 
-        function initInputs() {
-            const container = document.getElementById("inputs-container");
-            container.innerHTML = "";
-            fields.forEach(f => {
-                const isTrolleyCore = ["quantity", "sale_price", "trolley_weight", "trolley_bags_input"].includes(f.id);
-                const cardClass = isTrolleyCore
-                    ? "bg-indigo-50/70 p-2.5 rounded-xl border border-indigo-200 transition"
-                    : "bg-slate-50 p-2.5 rounded-xl border border-slate-200 transition";
-                const labelClass = isTrolleyCore
-                    ? "block text-[11px] font-bold text-indigo-900 mb-1"
-                    : "block text-[11px] font-bold text-slate-600 mb-1";
-
-                container.innerHTML += `
-                    <div id="wrap_${f.id}" class="${cardClass}">
-                        <label class="${labelClass}">${f.label}</label>
-                        <input type="number" step="any" id="${f.id}" value="${f.default}" oninput="calculate('${f.id}')" class="w-full bg-white border border-slate-300 rounded-lg p-1.5 text-center font-bold text-sm text-slate-900 focus:ring-2 focus:ring-indigo-500 outline-none">
-                    </div>
-                `;
-            });
-            calculate("init");
-        }
-
-        function getVal(id) {
+        function getNum(id) {
             const el = document.getElementById(id);
             if (!el || el.value === "") return 0;
-            const parsed = parseFloat(el.value);
-            return isNaN(parsed) ? 0 : parsed;
+            const n = parseFloat(el.value);
+            return isNaN(n) ? 0 : n;
         }
 
-        function setVal(id, value, decimals = null) {
+        function setNum(id, val, decimals = null) {
             const el = document.getElementById(id);
             if (!el) return;
-            if (decimals !== null) {
-                el.value = Number(value.toFixed(decimals));
-            } else {
-                el.value = value;
-            }
+            el.value = decimals !== null ? Number(val.toFixed(decimals)) : val;
         }
 
-        function formatMoney(num) {
+        function fmt(num) {
             return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
 
-        function updateChart(labels, data, colors) {
-            const ctx = document.getElementById('costChart').getContext('2d');
+        function drawChart(labels, data, colors) {
+            if (typeof Chart === "undefined") return;
+            const canvas = document.getElementById('costChart');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
             if (costChart) {
                 costChart.destroy();
+                costChart = null;
             }
-            if (!data.length) {
-                costChart = new Chart(ctx, {
-                    type: 'doughnut',
-                    data: {
-                        labels: ["لا توجد تكاليف"],
-                        datasets: [{ data: [1], backgroundColor: ["#e2e8f0"] }]
-                    },
-                    options: { responsive: true, maintainAspectRatio: false }
-                });
-                return;
-            }
+            const safeLabels = data.length ? labels : ["لا توجد تكاليف"];
+            const safeData = data.length ? data : [1];
+            const safeColors = data.length ? colors : ["#e2e8f0"];
+
             costChart = new Chart(ctx, {
                 type: 'doughnut',
                 data: {
-                    labels: labels,
+                    labels: safeLabels,
                     datasets: [{
-                        data: data,
-                        backgroundColor: colors,
+                        data: safeData,
+                        backgroundColor: safeColors,
                         borderWidth: 2,
                         borderColor: '#ffffff'
                     }]
@@ -288,107 +254,261 @@
             });
         }
 
-        function calculate(sourceId = "manual") {
-            if (isSyncing) return;
-            isSyncing = true;
+        function runApp(triggerId = "init") {
+            if (busyFlag) return;
+            busyFlag = true;
 
             try {
-                const mode = parseInt(document.getElementById("mode").value);
-                const includeArm = (mode === 1 || mode === 2);
-                const includeWheel = (mode === 1 || mode === 3);
-                const includeAcc = (mode === 1);
+                const modeSelect = document.getElementById("mode");
+                const mode = modeSelect ? parseInt(modeSelect.value, 10) : 1;
+                const useArm = (mode === 1 || mode === 2);
+                const useWheel = (mode === 1 || mode === 3);
+                const useAcc = (mode === 1);
 
                 fields.forEach(f => {
-                    const wrap = document.getElementById(`wrap_${f.id}`);
-                    if (!wrap) return;
-                    if (f.group === "all") wrap.style.display = "block";
-                    else if (f.group === "arm") wrap.style.display = includeArm ? "block" : "none";
-                    else if (f.group === "wheel") wrap.style.display = includeWheel ? "block" : "none";
-                    else if (f.group === "acc") wrap.style.display = includeAcc ? "block" : "none";
+                    const box = document.getElementById("wrap_" + f.id);
+                    if (!box) return;
+                    if (f.group === "all") box.style.display = "block";
+                    else if (f.group === "arm") box.style.display = useArm ? "block" : "none";
+                    else if (f.group === "wheel") box.style.display = useWheel ? "block" : "none";
+                    else if (f.group === "acc") box.style.display = useAcc ? "block" : "none";
                 });
 
-                const bag_w = getVal("bag_weight") > 0 ? getVal("bag_weight") : 25;
+                const bagW = getNum("bag_weight") > 0 ? getNum("bag_weight") : 25;
 
-                // 1) مزامنة الأوزان بين التروللي الكامل والأذرع والبكر
-                let arm_w = getVal("arm_weight");
-                let wheel_w = getVal("wheel_weight");
-                let trolley_w = getVal("trolley_weight");
+                // مزامنة الأوزان
+                let armW = getNum("arm_weight");
+                let wheelW = getNum("wheel_weight");
+                let trolleyW = getNum("trolley_weight");
 
-                if (sourceId === "trolley_weight") {
-                    if (includeArm && includeWheel) {
-                        const prevSum = arm_w + wheel_w;
-                        if (prevSum > 0) {
-                            const ratio = trolley_w / prevSum;
-                            arm_w = arm_w * ratio;
-                            wheel_w = wheel_w * ratio;
-                            setVal("arm_weight", arm_w, 4);
-                            setVal("wheel_weight", wheel_w, 4);
+                if (triggerId === "trolley_weight") {
+                    if (useArm && useWheel) {
+                        const sumW = armW + wheelW;
+                        if (sumW > 0) {
+                            const r = trolleyW / sumW;
+                            armW *= r;
+                            wheelW *= r;
                         } else {
-                            arm_w = trolley_w * 0.6;
-                            wheel_w = trolley_w * 0.4;
-                            setVal("arm_weight", arm_w, 4);
-                            setVal("wheel_weight", wheel_w, 4);
+                            armW = trolleyW * 0.6;
+                            wheelW = trolleyW * 0.4;
                         }
-                    } else if (includeArm) {
-                        arm_w = trolley_w;
-                        setVal("arm_weight", arm_w, 4);
-                    } else if (includeWheel) {
-                        wheel_w = trolley_w;
-                        setVal("wheel_weight", wheel_w, 4);
+                        setNum("arm_weight", armW, 4);
+                        setNum("wheel_weight", wheelW, 4);
+                    } else if (useArm) {
+                        armW = trolleyW;
+                        setNum("arm_weight", armW, 4);
+                    } else if (useWheel) {
+                        wheelW = trolleyW;
+                        setNum("wheel_weight", wheelW, 4);
                     }
-                } else if (sourceId === "arm_weight" || sourceId === "wheel_weight" || sourceId === "mode" || sourceId === "init") {
-                    const activeArmW = includeArm ? arm_w : 0;
-                    const activeWheelW = includeWheel ? wheel_w : 0;
-                    trolley_w = activeArmW + activeWheelW;
-                    setVal("trolley_weight", trolley_w, 4);
+                } else if (triggerId === "arm_weight" || triggerId === "wheel_weight" || triggerId === "mode" || triggerId === "init") {
+                    trolleyW = (useArm ? armW : 0) + (useWheel ? wheelW : 0);
+                    setNum("trolley_weight", trolleyW, 4);
                 }
 
-                // 2) مزامنة أسعار البيع بين التروللي الكامل والأذرع والبكر
-                let arm_sale = getVal("arm_sale_price");
-                let wheel_sale = getVal("wheel_sale_price");
-                let full_sale = getVal("sale_price");
+                // مزامنة أسعار البيع
+                let armSale = getNum("arm_sale_price");
+                let wheelSale = getNum("wheel_sale_price");
+                let trolleySale = getNum("sale_price");
 
-                if (sourceId === "sale_price") {
-                    if (includeArm && includeWheel) {
-                        const prevSaleSum = arm_sale + wheel_sale;
-                        if (prevSaleSum > 0) {
-                            const ratio = full_sale / prevSaleSum;
-                            arm_sale = arm_sale * ratio;
-                            wheel_sale = wheel_sale * ratio;
-                            setVal("arm_sale_price", arm_sale, 2);
-                            setVal("wheel_sale_price", wheel_sale, 2);
+                if (triggerId === "sale_price") {
+                    if (useArm && useWheel) {
+                        const sumS = armSale + wheelSale;
+                        if (sumS > 0) {
+                            const r = trolleySale / sumS;
+                            armSale *= r;
+                            wheelSale *= r;
                         } else {
-                            arm_sale = full_sale * 0.55;
-                            wheel_sale = full_sale * 0.45;
-                            setVal("arm_sale_price", arm_sale, 2);
-                            setVal("wheel_sale_price", wheel_sale, 2);
+                            armSale = trolleySale * 0.55;
+                            wheelSale = trolleySale * 0.45;
                         }
-                    } else if (includeArm) {
-                        arm_sale = full_sale;
-                        setVal("arm_sale_price", arm_sale, 2);
-                    } else if (includeWheel) {
-                        wheel_sale = full_sale;
-                        setVal("wheel_sale_price", wheel_sale, 2);
+                        setNum("arm_sale_price", armSale, 2);
+                        setNum("wheel_sale_price", wheelSale, 2);
+                    } else if (useArm) {
+                        armSale = trolleySale;
+                        setNum("arm_sale_price", armSale, 2);
+                    } else if (useWheel) {
+                        wheelSale = trolleySale;
+                        setNum("wheel_sale_price", wheelSale, 2);
                     }
-                } else if (sourceId === "arm_sale_price" || sourceId === "wheel_sale_price" || sourceId === "mode" || sourceId === "init") {
-                    const activeArmSale = includeArm ? arm_sale : 0;
-                    const activeWheelSale = includeWheel ? wheel_sale : 0;
-                    full_sale = activeArmSale + activeWheelSale;
-                    setVal("sale_price", full_sale, 2);
+                } else if (triggerId === "arm_sale_price" || triggerId === "wheel_sale_price" || triggerId === "mode" || triggerId === "init") {
+                    trolleySale = (useArm ? armSale : 0) + (useWheel ? wheelSale : 0);
+                    setNum("sale_price", trolleySale, 2);
                 }
 
-                // 3) مزامنة الكمية والشكاير بين التروللي الكامل والأذرع والبكر
-                let q = getVal("quantity");
-                let arm_bags = getVal("arm_bags_input");
-                let wheel_bags = getVal("wheel_bags_input");
-                let trolley_bags = getVal("trolley_bags_input");
+                // مزامنة الكمية والشكاير
+                let qty = getNum("quantity");
+                let armBags = getNum("arm_bags_input");
+                let wheelBags = getNum("wheel_bags_input");
+                let trolleyBags = getNum("trolley_bags_input");
 
-                const effectiveTrolleyW = (includeArm ? arm_w : 0) + (includeWheel ? wheel_w : 0);
+                const activeW = (useArm ? armW : 0) + (useWheel ? wheelW : 0);
 
-                if (sourceId === "trolley_bags_input" && effectiveTrolleyW > 0) {
-                    q = Math.floor((trolley_bags * bag_w) / effectiveTrolleyW);
-                    setVal("quantity", q);
-                    if (includeArm) {
-                        arm_bags = Math.ceil((q * arm_w) / bag_w);
-                        setVal("arm_bags_input", arm_bags);
+                if (triggerId === "trolley_bags_input" && activeW > 0) {
+                    qty = Math.floor((trolleyBags * bagW) / activeW);
+                    setNum("quantity", qty);
+                    if (useArm) {
+                        armBags = Math.ceil((qty * armW) / bagW);
+                        setNum("arm_bags_input", armBags);
                     }
+                    if (useWheel) {
+                        wheelBags = Math.ceil((qty * wheelW) / bagW);
+                        setNum("wheel_bags_input", wheelBags);
+                    }
+                } else if (triggerId === "arm_bags_input" && useArm && armW > 0) {
+                    qty = Math.floor((armBags * bagW) / armW);
+                    setNum("quantity", qty);
+                    if (useWheel && wheelW > 0) {
+                        wheelBags = Math.ceil((qty * wheelW) / bagW);
+                        setNum("wheel_bags_input", wheelBags);
+                    }
+                    trolleyBags = (useArm ? armBags : 0) + (useWheel ? wheelBags : 0);
+                    setNum("trolley_bags_input", trolleyBags);
+                } else if (triggerId === "wheel_bags_input" && useWheel && wheelW > 0) {
+                    qty = Math.floor((wheelBags * bagW) / wheelW);
+                    setNum("quantity", qty);
+                    if (useArm && armW > 0) {
+                        armBags = Math.ceil((qty * armW) / bagW);
+                        setNum("arm_bags_input", armBags);
+                    }
+                    trolleyBags = (useArm ? armBags : 0) + (useWheel ? wheelBags : 0);
+                    setNum("trolley_bags_input", trolleyBags);
+                } else {
+                    armBags = useArm && armW > 0 ? Math.ceil((qty * armW) / bagW) : 0;
+                    wheelBags = useWheel && wheelW > 0 ? Math.ceil((qty * wheelW) / bagW) : 0;
+                    if (useArm) setNum("arm_bags_input", armBags);
+                    if (useWheel) setNum("wheel_bags_input", wheelBags);
+                    trolleyBags = armBags + wheelBags;
+                    setNum("trolley_bags_input", trolleyBags);
+                }
+
+                // الحسابات
+                const shiftMins = 720;
+                const shiftCost = getNum("shift_cost");
+                const armMin = getNum("arm_time") > 0 ? getNum("arm_time") : 1;
+                const wheelMin = getNum("wheel_time") > 0 ? getNum("wheel_time") : 1;
+
+                const armPerShift = shiftMins / armMin;
+                const wheelPerShift = shiftMins / wheelMin;
+
+                const armKgNeeded = useArm ? qty * armW : 0;
+                const wheelKgNeeded = useWheel ? qty * wheelW : 0;
+
+                const armActive = useArm && (qty > 0 || armBags > 0 || armW > 0 || getNum("arm_price") > 0);
+                const wheelActive = useWheel && (qty > 0 || wheelBags > 0 || wheelW > 0 || getNum("wheel_price") > 0);
+
+                const armShifts = useArm && qty > 0 ? qty / armPerShift : 0;
+                const wheelShifts = useWheel && qty > 0 ? qty / wheelPerShift : 0;
+
+                const armMatCost = useArm ? armBags * bagW * getNum("arm_price") : 0;
+                const wheelMatCost = useWheel ? wheelBags * bagW * getNum("wheel_price") : 0;
+
+                const armCastCost = useArm ? armShifts * shiftCost : 0;
+                const wheelCastCost = useWheel ? wheelShifts * shiftCost : 0;
+
+                const screwCost = useAcc ? qty * getNum("screw_count") * getNum("screw_price") : 0;
+                const bearingCost = useAcc ? qty * getNum("bearing_count") * getNum("bearing_price") : 0;
+                const transportCost = getNum("transport");
+
+                const totalMatCost = armMatCost + wheelMatCost;
+                const totalCastCost = armCastCost + wheelCastCost;
+                const totalShifts = armShifts + wheelShifts;
+                const totalHours = totalShifts * 12;
+
+                document.getElementById("black_raw_cost").innerText = fmt(totalMatCost) + " ج.م";
+                document.getElementById("black_raw_note").innerText = "إجمالي الشكاير: " + trolleyBags + " شيكارة";
+                document.getElementById("black_casting_cost").innerText = fmt(totalCastCost) + " ج.م";
+                document.getElementById("black_shifts_count").innerText = totalShifts.toFixed(2) + " وردية";
+                document.getElementById("black_total_hours").innerText = totalHours.toFixed(1) + " ساعة";
+
+                const totalCost = totalMatCost + totalCastCost + screwCost + bearingCost + transportCost;
+                const unitCost = qty > 0 ? totalCost / qty : 0;
+
+                let unitSale = 0;
+                if (mode === 1) {
+                    const partsSum = getNum("arm_sale_price") + getNum("wheel_sale_price");
+                    unitSale = partsSum > 0 ? partsSum : getNum("sale_price");
+                } else if (mode === 2) {
+                    unitSale = getNum("arm_sale_price");
+                } else if (mode === 3) {
+                    unitSale = getNum("wheel_sale_price");
+                }
+
+                const totalSales = qty * unitSale;
+                const netProfit = totalSales - totalCost;
+                const unitProfit = unitSale - unitCost;
+                const marginPct = totalSales > 0 ? (netProfit / totalSales) * 100 : 0;
+
+                document.getElementById("res_total_cost").innerText = fmt(totalCost) + " ج.م";
+                document.getElementById("res_unit_cost").innerText = "تكلفة الوحدة: " + fmt(unitCost);
+                document.getElementById("res_expenses").innerText = fmt(transportCost) + " ج.م";
+                document.getElementById("res_sales").innerText = fmt(totalSales) + " ج.م";
+                document.getElementById("res_unit_sale").innerText = "سعر الوحدة: " + fmt(unitSale);
+
+                const profitBox = document.getElementById("res_total_profit");
+                profitBox.innerText = fmt(netProfit) + " ج.م";
+                profitBox.className = netProfit < 0 ? "text-lg font-extrabold text-red-600" : "text-lg font-extrabold text-emerald-700";
+
+                document.getElementById("res_unit_profit").innerText = "ربح الوحدة: " + fmt(unitProfit);
+                document.getElementById("res_margin").innerText = marginPct.toFixed(2) + "%";
+
+                const listRows = [];
+                if (armActive) {
+                    listRows.push({ name: "خامة الأذرع", amt: armMatCost, note: armKgNeeded.toFixed(2) + " كجم فعلي / " + armBags + " شيكارة" });
+                    listRows.push({ name: "تكلفة صب الأذرع", amt: armCastCost, note: armShifts.toFixed(2) + " وردية (" + (armShifts * 12).toFixed(1) + " ساعة)" });
+                }
+                if (wheelActive) {
+                    listRows.push({ name: "خامة العجل (البكرات)", amt: wheelMatCost, note: wheelKgNeeded.toFixed(2) + " كجم فعلي / " + wheelBags + " شيكارة" });
+                    listRows.push({ name: "تكلفة صب العجل (البكرات)", amt: wheelCastCost, note: wheelShifts.toFixed(2) + " وردية (" + (wheelShifts * 12).toFixed(1) + " ساعة)" });
+                }
+                if (useAcc && (screwCost > 0 || getNum("screw_count") > 0)) {
+                    listRows.push({ name: "المسامير والصواميل", amt: screwCost, note: (qty * getNum("screw_count")).toLocaleString() + " قطعة" });
+                }
+                if (useAcc && (bearingCost > 0 || getNum("bearing_count") > 0)) {
+                    listRows.push({ name: "البلي", amt: bearingCost, note: (qty * getNum("bearing_count")).toLocaleString() + " بلية" });
+                }
+                listRows.push({ name: "المصروفات (النقل والمشال)", amt: transportCost, note: "مصاريف نقل الكمية بالكامل" });
+
+                const cLabels = [];
+                const cData = [];
+                const cColors = [];
+                if (totalMatCost > 0) { cLabels.push("تكلفة الخامات"); cData.push(totalMatCost); cColors.push("#1e293b"); }
+                if (totalCastCost > 0) { cLabels.push("تكلفة صب الخامة"); cData.push(totalCastCost); cColors.push("#f59e0b"); }
+                if (screwCost + bearingCost > 0) { cLabels.push("المسامير والبلي"); cData.push(screwCost + bearingCost); cColors.push("#4f46e5"); }
+                if (transportCost > 0) { cLabels.push("النقل والمشال"); cData.push(transportCost); cColors.push("#10b981"); }
+
+                drawChart(cLabels, cData, cColors);
+
+                const tbody = document.getElementById("table-body");
+                tbody.innerHTML = listRows.map(r => {
+                    const pct = totalCost > 0 ? ((r.amt / totalCost) * 100).toFixed(1) : "0.0";
+                    return `
+                        <tr class="hover:bg-slate-50 transition">
+                            <td class="p-3.5 font-bold text-slate-800">${r.name}</td>
+                            <td class="p-3.5 text-center font-extrabold text-slate-900">${fmt(r.amt)} ج.م</td>
+                            <td class="p-3.5 text-center text-xs font-bold text-indigo-600">${pct}%</td>
+                            <td class="p-3.5 text-center text-slate-500 text-xs">${r.note}</td>
+                        </tr>
+                    `;
+                }).join("");
+
+                document.getElementById("shift_info_badge").innerText =
+                    "إنتاج الوردية (12 ساعة): الأذرع " + armPerShift.toFixed(1) + " زوج | العجل " + wheelPerShift.toFixed(1) + " زوج";
+            } catch (err) {
+                console.error(err);
+            } finally {
+                busyFlag = false;
+            }
+        }
+
+        function buildInputs() {
+            const container = document.getElementById("inputs-container");
+            const coreIds = ["quantity", "sale_price", "trolley_weight", "trolley_bags_input"];
+            container.innerHTML = fields.map(f => {
+                const isCore = coreIds.includes(f.id);
+                const boxCls = isCore
+                    ? "bg-indigo-50/70 p-2.5 rounded-xl border border-indigo-200 transition"
+                    : "bg-slate-50 p-2.5 rounded-xl border border-slate-200 transition";
+                const lblCls = isCore
+                    ? "block text-[11px] font-bold text-indigo-900 mb-1"
+                    : "block text-[11px] font-bold text-slate-600 mb-1
