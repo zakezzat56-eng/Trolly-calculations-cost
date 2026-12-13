@@ -29,26 +29,36 @@
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col md:flex-row justify-between items-center gap-4 print-card">
             <div>
                 <h1 class="text-2xl md:text-3xl font-extrabold text-slate-900">لوحة حساب تكلفة تصنيع التروللي</h1>
-                <p class="text-slate-500 text-sm mt-1">إدخال مباشر للتروللي الكامل مع مزامنة تلقائية متبادلة للأذرع والبكر والشكاير</p>
+                <p class="text-slate-500 text-sm mt-1">فصل كامل للأذرع والبكرات، مزامنة للتروللي الكامل، وحفظ مستقل لكل وضع</p>
+                <div class="flex flex-wrap gap-4 mt-2 text-xs font-bold text-slate-600">
+                    <span>العميل: <strong id="header_client_display" class="text-indigo-700">—</strong></span>
+                    <span>التاريخ: <strong id="header_date_display" class="text-indigo-700">—</strong></span>
+                </div>
             </div>
             <div class="flex flex-wrap gap-2 no-print">
+                <button type="button" id="save_mode_btn" onclick="saveCurrentModeData()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-md transition">
+                    💾 حفظ النهائي للثلاث صفحات
+                </button>
                 <button type="button" onclick="clearAllInputs()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-4 py-2.5 rounded-xl text-sm font-bold transition">
                     🗑️ Clear (مسح الكل)
                 </button>
                 <button type="button" onclick="resetValues()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-sm font-bold transition">
                     استعادة الافتراضيات
                 </button>
-                <button type="button" onclick="window.print()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-md transition">
-                    🖨️ طباعة التقرير / PDF
+                <button type="button" onclick="window.print()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-md transition">
+                    🖨️ طباعة / PDF
                 </button>
             </div>
         </div>
+
+        <!-- تنبيه الحفظ -->
+        <div id="save_toast" class="hidden bg-emerald-600 text-white text-center text-sm font-bold py-2.5 px-4 rounded-xl shadow transition"></div>
 
         <!-- اختيار حالة التصنيع -->
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col sm:flex-row items-center justify-between gap-4 print-card">
             <div class="flex items-center gap-3 w-full sm:w-auto">
                 <span class="bg-indigo-100 text-indigo-700 p-2.5 rounded-xl font-bold text-sm">حالة التصنيع:</span>
-                <select id="mode" onchange="runApp('mode')" class="flex-1 sm:w-80 bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-800 font-bold focus:ring-2 focus:ring-indigo-500 outline-none">
+                <select id="mode" onchange="onModeChange()" class="flex-1 sm:w-80 bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-800 font-bold focus:ring-2 focus:ring-indigo-500 outline-none">
                     <option value="1">تروللي كامل (أذرع + بكرات + مسامير وبلي)</option>
                     <option value="2">تصنيع أذرع فقط</option>
                     <option value="3">تصنيع بكرات (عجل) فقط</option>
@@ -62,7 +72,7 @@
         <!-- البطاقة السوداء المجمعة (التشغيل والخامات والورديات) -->
         <div class="bg-slate-900 text-white rounded-2xl shadow-lg p-5 md:p-6 print-card">
             <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
-                <h2 class="text-base md:text-lg font-bold text-amber-400">ملخص التشغيل والخامات والورديات</h2>
+                <h2 id="black_card_title" class="text-base md:text-lg font-bold text-amber-400">ملخص التشغيل والخامات والورديات</h2>
                 <span class="text-xs text-slate-400">بيانات الإنتاج الفعلية</span>
             </div>
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -126,11 +136,24 @@
             <!-- قسم المدخلات -->
             <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 print-card">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 mb-4">
-                    <h2 class="text-base font-bold text-slate-800">مدخلات التروللي الكامل والأذرع والبكر (مزامنة تلقائية)</h2>
-                    <span class="text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-full font-bold">
-                        تعديل التروللي يملأ الأذرع والبكر والعكس
+                    <h2 id="inputs_section_title" class="text-base font-bold text-slate-800">مدخلات التشغيل والأسعار والشكاير</h2>
+                    <span id="inputs_section_badge" class="text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-full font-bold">
+                        تروللي كامل
                     </span>
                 </div>
+
+                <!-- بيانات العميل والتاريخ (تظهر في الثلاث صفحات) -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4 pb-4 border-b border-slate-100">
+                    <div class="bg-amber-50/70 p-2.5 rounded-xl border border-amber-200">
+                        <label class="block text-[11px] font-bold text-amber-900 mb-1">اسم العميل</label>
+                        <input type="text" id="client_name" placeholder="اكتب اسم العميل..." oninput="runApp('client_name')" class="w-full bg-white border border-slate-300 rounded-lg p-1.5 text-right font-bold text-sm text-slate-900 focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div class="bg-amber-50/70 p-2.5 rounded-xl border border-amber-200">
+                        <label class="block text-[11px] font-bold text-amber-900 mb-1">التاريخ</label>
+                        <input type="date" id="entry_date" oninput="runApp('entry_date')" class="w-full bg-white border border-slate-300 rounded-lg p-1.5 text-center font-bold text-sm text-slate-900 focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                </div>
+
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-3" id="inputs-container"></div>
             </div>
 
@@ -146,8 +169,13 @@
 
         <!-- الجدول التفصيلي -->
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden print-card">
-            <div class="p-4 border-b border-slate-100 bg-slate-50">
+            <div class="p-4 border-b border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
                 <h2 class="text-base font-bold text-slate-800">التفصيل المحاسبي لبنود التكلفة</h2>
+                <div class="text-xs font-bold text-slate-600">
+                    <span>العميل: <strong id="table_client_display" class="text-slate-900">—</strong></span>
+                    <span class="mx-2">|</span>
+                    <span>التاريخ: <strong id="table_date_display" class="text-slate-900">—</strong></span>
+                </div>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-right border-collapse">
@@ -167,35 +195,49 @@
     </div>
 
     <script>
-        const fields = [
-            { id: "quantity", label: "الكمية المطلوبة (عدد التروليات)", default: "1000", group: "all" },
-            { id: "sale_price", label: "سعر بيع التروللي الكامل (ج)", default: "200", group: "all" },
-            { id: "trolley_weight", label: "وزن خامة التروللي الكامل (كجم)", default: "0.183", group: "all" },
-            { id: "trolley_bags_input", label: "إجمالي شكاير التروللي المشتراة", default: "8", group: "all" },
+        const STORAGE_KEY = "trolley_calculator_saved_v4";
 
-            { id: "arm_sale_price", label: "سعر بيع الأذرع للتروللي (ج)", default: "110", group: "arm" },
+        const fields = [
+            { id: "quantity", label: "الكمية المطلوبة (عدد التروليات)", default: "1000", group: "trolley_only", core: true },
+            { id: "sale_price", label: "سعر بيع التروللي الكامل (ج)", default: "200", group: "trolley_only", core: true },
+            { id: "trolley_weight", label: "وزن خامة التروللي الكامل (كجم)", default: "0.183", group: "trolley_only", core: true },
+            { id: "trolley_bags_input", label: "إجمالي شكاير التروللي المشتراة", default: "8", group: "trolley_only", core: true },
+
+            { id: "arm_only_qty", label: "عدد أزواج الأذرع المطلوبة", default: "1000", group: "arm_only", core: true },
+            { id: "wheel_only_qty", label: "عدد أزواج البكرات المطلوبة", default: "1000", group: "wheel_only", core: true },
+
+            { id: "arm_sale_price", label: "سعر بيع زوج الأذرع (ج)", default: "110", group: "arm" },
             { id: "arm_weight", label: "وزن زوج الأذرع (كجم)", default: "0.11", group: "arm" },
             { id: "arm_bags_input", label: "عدد شكاير الأذرع المشتراة", default: "5", group: "arm" },
             { id: "arm_price", label: "سعر خامة الذراع/كجم (ج)", default: "175", group: "arm" },
             { id: "arm_time", label: "زمن صب الأذرع (دقيقة)", default: "8.57", group: "arm" },
 
-            { id: "wheel_sale_price", label: "سعر بيع البكر للتروللي (ج)", default: "90", group: "wheel" },
+            { id: "wheel_sale_price", label: "سعر بيع زوج البكرات (ج)", default: "90", group: "wheel" },
             { id: "wheel_weight", label: "وزن زوج العجل (كجم)", default: "0.073", group: "wheel" },
             { id: "wheel_bags_input", label: "عدد شكاير البكر المشتراة", default: "3", group: "wheel" },
             { id: "wheel_price", label: "سعر خامة العجل/كجم (ج)", default: "165", group: "wheel" },
             { id: "wheel_time", label: "زمن صب العجل (دقيقة)", default: "8.57", group: "wheel" },
 
-            { id: "shift_cost", label: "تكلفة الوردية 12 ساعة (ج)", default: "2000", group: "all" },
-            { id: "transport", label: "النقل والمشال (ج)", default: "1000", group: "all" },
-            { id: "bag_weight", label: "وزن الشيكارة (كجم)", default: "25", group: "all" },
-            { id: "screw_count", label: "عدد المسامير للتروللي", default: "2", group: "acc" },
-            { id: "screw_price", label: "سعر المسمار بالصامولة (ج)", default: "7.5", group: "acc" },
-            { id: "bearing_count", label: "عدد البلي للتروللي", default: "56", group: "acc" },
-            { id: "bearing_price", label: "سعر البلية الواحدة (ج)", default: "0.25", group: "acc" }
+            { id: "shift_cost", label: "تكلفة الوردية 12 ساعة (ج)", default: "2000", group: "common" },
+            { id: "transport", label: "النقل والمشال (ج)", default: "1000", group: "common" },
+            { id: "bag_weight", label: "وزن الشيكارة (كجم)", default: "25", group: "common" },
+
+            { id: "screw_count", label: "عدد المسامير للتروللي", default: "2", group: "trolley_only" },
+            { id: "screw_price", label: "سعر المسمار بالصامولة (ج)", default: "7.5", group: "trolley_only" },
+            { id: "bearing_count", label: "عدد البلي للتروللي", default: "56", group: "trolley_only" },
+            { id: "bearing_price", label: "سعر البلية الواحدة (ج)", default: "0.25", group: "trolley_only" }
         ];
 
         let costChart = null;
         let busyFlag = false;
+
+        function getTodayISO() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, "0");
+            const d = String(now.getDate()).padStart(2, "0");
+            return `${y}-${m}-${d}`;
+        }
 
         function getNum(id) {
             const el = document.getElementById(id);
@@ -212,6 +254,117 @@
 
         function fmt(num) {
             return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById("save_toast");
+            if (!toast) return;
+            toast.innerText = msg;
+            toast.classList.remove("hidden");
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                toast.classList.add("hidden");
+            }, 3000);
+        }
+
+        function updateMetaDisplay() {
+            const clientVal = (document.getElementById("client_name")?.value || "").trim();
+            const dateVal = (document.getElementById("entry_date")?.value || "").trim();
+            const clientText = clientVal || "—";
+            const dateText = dateVal || "—";
+
+            const hClient = document.getElementById("header_client_display");
+            const hDate = document.getElementById("header_date_display");
+            const tClient = document.getElementById("table_client_display");
+            const tDate = document.getElementById("table_date_display");
+
+            if (hClient) hClient.innerText = clientText;
+            if (hDate) hDate.innerText = dateText;
+            if (tClient) tClient.innerText = clientText;
+            if (tDate) tDate.innerText = dateText;
+        }
+
+        function updateSaveButtonUI(mode) {
+            const btn = document.getElementById("save_mode_btn");
+            const secTitle = document.getElementById("inputs_section_title");
+            const secBadge = document.getElementById("inputs_section_badge");
+            const blackTitle = document.getElementById("black_card_title");
+
+            if (mode === 1) {
+                btn.innerText = "💾 حفظ النهائي للثلاث صفحات (التروللي الكامل)";
+                btn.className = "bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-md transition";
+                secTitle.innerText = "مدخلات التروللي الكامل والأذرع والبكر (مزامنة تلقائية)";
+                secBadge.innerText = "تروللي كامل";
+                blackTitle.innerText = "ملخص التشغيل والخامات والورديات (تروللي كامل)";
+            } else if (mode === 2) {
+                btn.innerText = "💾 حفظ بيانات الأذرع فقط";
+                btn.className = "bg-amber-600 hover:bg-amber-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-md transition";
+                secTitle.innerText = "مدخلات تصنيع الأذرع فقط";
+                secBadge.innerText = "أذرع فقط";
+                blackTitle.innerText = "ملخص التشغيل والخامات والورديات (الأذرع فقط)";
+            } else if (mode === 3) {
+                btn.innerText = "💾 حفظ بيانات العجلات فقط";
+                btn.className = "bg-sky-600 hover:bg-sky-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-md transition";
+                secTitle.innerText = "مدخلات تصنيع البكرات (العجل) فقط";
+                secBadge.innerText = "بكرات (عجل) فقط";
+                blackTitle.innerText = "ملخص التشغيل والخامات والورديات (البكرات فقط)";
+            }
+        }
+
+        function getSavedState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                return raw ? JSON.parse(raw) : {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function saveCurrentModeData() {
+            const mode = parseInt(document.getElementById("mode").value, 10);
+            const saved = getSavedState();
+
+            saved.client_name = document.getElementById("client_name")?.value || "";
+            saved.entry_date = document.getElementById("entry_date")?.value || "";
+
+            if (mode === 1) {
+                fields.forEach(f => {
+                    const el = document.getElementById(f.id);
+                    if (el) saved[f.id] = el.value;
+                });
+                saved.arm_only_qty = document.getElementById("quantity").value;
+                saved.wheel_only_qty = document.getElementById("quantity").value;
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+                showToast("✅ تم حفظ النهائي للثلاث صفحات (العميل والتاريخ والتروللي الكامل والأذرع والبكرات)");
+            } else if (mode === 2) {
+                const armKeys = ["arm_only_qty", "arm_sale_price", "arm_weight", "arm_bags_input", "arm_price", "arm_time"];
+                armKeys.forEach(k => {
+                    const el = document.getElementById(k);
+                    if (el) saved[k] = el.value;
+                });
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+                showToast("✅ تم حفظ بيانات الأذرع فقط بنجاح");
+            } else if (mode === 3) {
+                const wheelKeys = ["wheel_only_qty", "wheel_sale_price", "wheel_weight", "wheel_bags_input", "wheel_price", "wheel_time"];
+                wheelKeys.forEach(k => {
+                    const el = document.getElementById(k);
+                    if (el) saved[k] = el.value;
+                });
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+                showToast("✅ تم حفظ بيانات العجلات (البكرات) فقط بنجاح");
+            }
+        }
+
+        function onModeChange() {
+            const mode = parseInt(document.getElementById("mode").value, 10);
+            const saved = getSavedState();
+
+            if (mode === 2 && saved.arm_only_qty !== undefined) {
+                setNum("arm_only_qty", parseFloat(saved.arm_only_qty) || 0);
+            } else if (mode === 3 && saved.wheel_only_qty !== undefined) {
+                setNum("wheel_only_qty", parseFloat(saved.wheel_only_qty) || 0);
+            }
+            runApp("mode");
         }
 
         function drawChart(labels, data, colors) {
@@ -259,30 +412,41 @@
             busyFlag = true;
 
             try {
+                updateMetaDisplay();
+
                 const modeSelect = document.getElementById("mode");
                 const mode = modeSelect ? parseInt(modeSelect.value, 10) : 1;
-                const useArm = (mode === 1 || mode === 2);
-                const useWheel = (mode === 1 || mode === 3);
-                const useAcc = (mode === 1);
+                updateSaveButtonUI(mode);
+
+                const isFull = (mode === 1);
+                const isArmOnly = (mode === 2);
+                const isWheelOnly = (mode === 3);
+
+                const useArm = (isFull || isArmOnly);
+                const useWheel = (isFull || isWheelOnly);
 
                 fields.forEach(f => {
                     const box = document.getElementById("wrap_" + f.id);
                     if (!box) return;
-                    if (f.group === "all") box.style.display = "block";
-                    else if (f.group === "arm") box.style.display = useArm ? "block" : "none";
-                    else if (f.group === "wheel") box.style.display = useWheel ? "block" : "none";
-                    else if (f.group === "acc") box.style.display = useAcc ? "block" : "none";
+                    let visible = false;
+                    if (f.group === "common") visible = true;
+                    else if (f.group === "trolley_only") visible = isFull;
+                    else if (f.group === "arm_only") visible = isArmOnly;
+                    else if (f.group === "wheel_only") visible = isWheelOnly;
+                    else if (f.group === "arm") visible = useArm;
+                    else if (f.group === "wheel") visible = useWheel;
+
+                    box.style.display = visible ? "block" : "none";
                 });
 
                 const bagW = getNum("bag_weight") > 0 ? getNum("bag_weight") : 25;
 
-                // مزامنة الأوزان
-                let armW = getNum("arm_weight");
-                let wheelW = getNum("wheel_weight");
-                let trolleyW = getNum("trolley_weight");
+                if (isFull) {
+                    let armW = getNum("arm_weight");
+                    let wheelW = getNum("wheel_weight");
+                    let trolleyW = getNum("trolley_weight");
 
-                if (triggerId === "trolley_weight") {
-                    if (useArm && useWheel) {
+                    if (triggerId === "trolley_weight") {
                         const sumW = armW + wheelW;
                         if (sumW > 0) {
                             const r = trolleyW / sumW;
@@ -294,25 +458,16 @@
                         }
                         setNum("arm_weight", armW, 4);
                         setNum("wheel_weight", wheelW, 4);
-                    } else if (useArm) {
-                        armW = trolleyW;
-                        setNum("arm_weight", armW, 4);
-                    } else if (useWheel) {
-                        wheelW = trolleyW;
-                        setNum("wheel_weight", wheelW, 4);
+                    } else if (triggerId === "arm_weight" || triggerId === "wheel_weight" || triggerId === "mode" || triggerId === "init") {
+                        trolleyW = armW + wheelW;
+                        setNum("trolley_weight", trolleyW, 4);
                     }
-                } else if (triggerId === "arm_weight" || triggerId === "wheel_weight" || triggerId === "mode" || triggerId === "init") {
-                    trolleyW = (useArm ? armW : 0) + (useWheel ? wheelW : 0);
-                    setNum("trolley_weight", trolleyW, 4);
-                }
 
-                // مزامنة أسعار البيع
-                let armSale = getNum("arm_sale_price");
-                let wheelSale = getNum("wheel_sale_price");
-                let trolleySale = getNum("sale_price");
+                    let armSale = getNum("arm_sale_price");
+                    let wheelSale = getNum("wheel_sale_price");
+                    let trolleySale = getNum("sale_price");
 
-                if (triggerId === "sale_price") {
-                    if (useArm && useWheel) {
+                    if (triggerId === "sale_price") {
                         const sumS = armSale + wheelSale;
                         if (sumS > 0) {
                             const r = trolleySale / sumS;
@@ -324,65 +479,83 @@
                         }
                         setNum("arm_sale_price", armSale, 2);
                         setNum("wheel_sale_price", wheelSale, 2);
-                    } else if (useArm) {
-                        armSale = trolleySale;
-                        setNum("arm_sale_price", armSale, 2);
-                    } else if (useWheel) {
-                        wheelSale = trolleySale;
-                        setNum("wheel_sale_price", wheelSale, 2);
+                    } else if (triggerId === "arm_sale_price" || triggerId === "wheel_sale_price" || triggerId === "mode" || triggerId === "init") {
+                        trolleySale = armSale + wheelSale;
+                        setNum("sale_price", trolleySale, 2);
                     }
-                } else if (triggerId === "arm_sale_price" || triggerId === "wheel_sale_price" || triggerId === "mode" || triggerId === "init") {
-                    trolleySale = (useArm ? armSale : 0) + (useWheel ? wheelSale : 0);
-                    setNum("sale_price", trolleySale, 2);
+
+                    let qty = getNum("quantity");
+                    let armBags = getNum("arm_bags_input");
+                    let wheelBags = getNum("wheel_bags_input");
+                    let trolleyBags = getNum("trolley_bags_input");
+                    const activeW = armW + wheelW;
+
+                    if (triggerId === "trolley_bags_input" && activeW > 0) {
+                        qty = Math.floor((trolleyBags * bagW) / activeW);
+                        setNum("quantity", qty);
+                        armBags = armW > 0 ? Math.ceil((qty * armW) / bagW) : 0;
+                        wheelBags = wheelW > 0 ? Math.ceil((qty * wheelW) / bagW) : 0;
+                        setNum("arm_bags_input", armBags);
+                        setNum("wheel_bags_input", wheelBags);
+                    } else if (triggerId === "arm_bags_input" && armW > 0) {
+                        qty = Math.floor((armBags * bagW) / armW);
+                        setNum("quantity", qty);
+                        wheelBags = wheelW > 0 ? Math.ceil((qty * wheelW) / bagW) : 0;
+                        setNum("wheel_bags_input", wheelBags);
+                        trolleyBags = armBags + wheelBags;
+                        setNum("trolley_bags_input", trolleyBags);
+                    } else if (triggerId === "wheel_bags_input" && wheelW > 0) {
+                        qty = Math.floor((wheelBags * bagW) / wheelW);
+                        setNum("quantity", qty);
+                        armBags = armW > 0 ? Math.ceil((qty * armW) / bagW) : 0;
+                        setNum("arm_bags_input", armBags);
+                        trolleyBags = armBags + wheelBags;
+                        setNum("trolley_bags_input", trolleyBags);
+                    } else {
+                        armBags = armW > 0 ? Math.ceil((qty * armW) / bagW) : 0;
+                        wheelBags = wheelW > 0 ? Math.ceil((qty * wheelW) / bagW) : 0;
+                        setNum("arm_bags_input", armBags);
+                        setNum("wheel_bags_input", wheelBags);
+                        trolleyBags = armBags + wheelBags;
+                        setNum("trolley_bags_input", trolleyBags);
+                    }
                 }
 
-                // مزامنة الكمية والشكاير
-                let qty = getNum("quantity");
-                let armBags = getNum("arm_bags_input");
-                let wheelBags = getNum("wheel_bags_input");
-                let trolleyBags = getNum("trolley_bags_input");
+                if (isArmOnly) {
+                    const armW = getNum("arm_weight");
+                    let armQty = getNum("arm_only_qty");
+                    let armBags = getNum("arm_bags_input");
 
-                const activeW = (useArm ? armW : 0) + (useWheel ? wheelW : 0);
-
-                if (triggerId === "trolley_bags_input" && activeW > 0) {
-                    qty = Math.floor((trolleyBags * bagW) / activeW);
-                    setNum("quantity", qty);
-                    if (useArm) {
-                        armBags = Math.ceil((qty * armW) / bagW);
+                    if (triggerId === "arm_bags_input" && armW > 0) {
+                        armQty = Math.floor((armBags * bagW) / armW);
+                        setNum("arm_only_qty", armQty);
+                    } else {
+                        armBags = armW > 0 ? Math.ceil((armQty * armW) / bagW) : 0;
                         setNum("arm_bags_input", armBags);
                     }
-                    if (useWheel) {
-                        wheelBags = Math.ceil((qty * wheelW) / bagW);
-                        setNum("wheel_bags_input", wheelBags);
-                    }
-                } else if (triggerId === "arm_bags_input" && useArm && armW > 0) {
-                    qty = Math.floor((armBags * bagW) / armW);
-                    setNum("quantity", qty);
-                    if (useWheel && wheelW > 0) {
-                        wheelBags = Math.ceil((qty * wheelW) / bagW);
-                        setNum("wheel_bags_input", wheelBags);
-                    }
-                    trolleyBags = (useArm ? armBags : 0) + (useWheel ? wheelBags : 0);
-                    setNum("trolley_bags_input", trolleyBags);
-                } else if (triggerId === "wheel_bags_input" && useWheel && wheelW > 0) {
-                    qty = Math.floor((wheelBags * bagW) / wheelW);
-                    setNum("quantity", qty);
-                    if (useArm && armW > 0) {
-                        armBags = Math.ceil((qty * armW) / bagW);
-                        setNum("arm_bags_input", armBags);
-                    }
-                    trolleyBags = (useArm ? armBags : 0) + (useWheel ? wheelBags : 0);
-                    setNum("trolley_bags_input", trolleyBags);
-                } else {
-                    armBags = useArm && armW > 0 ? Math.ceil((qty * armW) / bagW) : 0;
-                    wheelBags = useWheel && wheelW > 0 ? Math.ceil((qty * wheelW) / bagW) : 0;
-                    if (useArm) setNum("arm_bags_input", armBags);
-                    if (useWheel) setNum("wheel_bags_input", wheelBags);
-                    trolleyBags = armBags + wheelBags;
-                    setNum("trolley_bags_input", trolleyBags);
                 }
 
-                // الحسابات
+                if (isWheelOnly) {
+                    const wheelW = getNum("wheel_weight");
+                    let wheelQty = getNum("wheel_only_qty");
+                    let wheelBags = getNum("wheel_bags_input");
+
+                    if (triggerId === "wheel_bags_input" && wheelW > 0) {
+                        wheelQty = Math.floor((wheelBags * bagW) / wheelW);
+                        setNum("wheel_only_qty", wheelQty);
+                    } else {
+                        wheelBags = wheelW > 0 ? Math.ceil((wheelQty * wheelW) / bagW) : 0;
+                        setNum("wheel_bags_input", wheelBags);
+                    }
+                }
+
+                const qty = isFull ? getNum("quantity") : (isArmOnly ? getNum("arm_only_qty") : getNum("wheel_only_qty"));
+                const armW = getNum("arm_weight");
+                const wheelW = getNum("wheel_weight");
+                const armBags = useArm ? getNum("arm_bags_input") : 0;
+                const wheelBags = useWheel ? getNum("wheel_bags_input") : 0;
+                const activeBagsTotal = armBags + wheelBags;
+
                 const shiftMins = 720;
                 const shiftCost = getNum("shift_cost");
                 const armMin = getNum("arm_time") > 0 ? getNum("arm_time") : 1;
@@ -394,20 +567,17 @@
                 const armKgNeeded = useArm ? qty * armW : 0;
                 const wheelKgNeeded = useWheel ? qty * wheelW : 0;
 
-                const armActive = useArm && (qty > 0 || armBags > 0 || armW > 0 || getNum("arm_price") > 0);
-                const wheelActive = useWheel && (qty > 0 || wheelBags > 0 || wheelW > 0 || getNum("wheel_price") > 0);
+                const armShifts = (useArm && qty > 0) ? (qty / armPerShift) : 0;
+                const wheelShifts = (useWheel && qty > 0) ? (qty / wheelPerShift) : 0;
 
-                const armShifts = useArm && qty > 0 ? qty / armPerShift : 0;
-                const wheelShifts = useWheel && qty > 0 ? qty / wheelPerShift : 0;
+                const armMatCost = useArm ? (armBags * bagW * getNum("arm_price")) : 0;
+                const wheelMatCost = useWheel ? (wheelBags * bagW * getNum("wheel_price")) : 0;
 
-                const armMatCost = useArm ? armBags * bagW * getNum("arm_price") : 0;
-                const wheelMatCost = useWheel ? wheelBags * bagW * getNum("wheel_price") : 0;
+                const armCastCost = useArm ? (armShifts * shiftCost) : 0;
+                const wheelCastCost = useWheel ? (wheelShifts * shiftCost) : 0;
 
-                const armCastCost = useArm ? armShifts * shiftCost : 0;
-                const wheelCastCost = useWheel ? wheelShifts * shiftCost : 0;
-
-                const screwCost = useAcc ? qty * getNum("screw_count") * getNum("screw_price") : 0;
-                const bearingCost = useAcc ? qty * getNum("bearing_count") * getNum("bearing_price") : 0;
+                const screwCost = isFull ? (qty * getNum("screw_count") * getNum("screw_price")) : 0;
+                const bearingCost = isFull ? (qty * getNum("bearing_count") * getNum("bearing_price")) : 0;
                 const transportCost = getNum("transport");
 
                 const totalMatCost = armMatCost + wheelMatCost;
@@ -416,7 +586,7 @@
                 const totalHours = totalShifts * 12;
 
                 document.getElementById("black_raw_cost").innerText = fmt(totalMatCost) + " ج.م";
-                document.getElementById("black_raw_note").innerText = "إجمالي الشكاير: " + trolleyBags + " شيكارة";
+                document.getElementById("black_raw_note").innerText = "إجمالي الشكاير: " + activeBagsTotal + " شيكارة";
                 document.getElementById("black_casting_cost").innerText = fmt(totalCastCost) + " ج.م";
                 document.getElementById("black_shifts_count").innerText = totalShifts.toFixed(2) + " وردية";
                 document.getElementById("black_total_hours").innerText = totalHours.toFixed(1) + " ساعة";
@@ -425,12 +595,12 @@
                 const unitCost = qty > 0 ? totalCost / qty : 0;
 
                 let unitSale = 0;
-                if (mode === 1) {
+                if (isFull) {
                     const partsSum = getNum("arm_sale_price") + getNum("wheel_sale_price");
                     unitSale = partsSum > 0 ? partsSum : getNum("sale_price");
-                } else if (mode === 2) {
+                } else if (isArmOnly) {
                     unitSale = getNum("arm_sale_price");
-                } else if (mode === 3) {
+                } else if (isWheelOnly) {
                     unitSale = getNum("wheel_sale_price");
                 }
 
@@ -453,18 +623,18 @@
                 document.getElementById("res_margin").innerText = marginPct.toFixed(2) + "%";
 
                 const listRows = [];
-                if (armActive) {
+                if (useArm) {
                     listRows.push({ name: "خامة الأذرع", amt: armMatCost, note: armKgNeeded.toFixed(2) + " كجم فعلي / " + armBags + " شيكارة" });
                     listRows.push({ name: "تكلفة صب الأذرع", amt: armCastCost, note: armShifts.toFixed(2) + " وردية (" + (armShifts * 12).toFixed(1) + " ساعة)" });
                 }
-                if (wheelActive) {
+                if (useWheel) {
                     listRows.push({ name: "خامة العجل (البكرات)", amt: wheelMatCost, note: wheelKgNeeded.toFixed(2) + " كجم فعلي / " + wheelBags + " شيكارة" });
                     listRows.push({ name: "تكلفة صب العجل (البكرات)", amt: wheelCastCost, note: wheelShifts.toFixed(2) + " وردية (" + (wheelShifts * 12).toFixed(1) + " ساعة)" });
                 }
-                if (useAcc && (screwCost > 0 || getNum("screw_count") > 0)) {
+                if (isFull && (screwCost > 0 || getNum("screw_count") > 0)) {
                     listRows.push({ name: "المسامير والصواميل", amt: screwCost, note: (qty * getNum("screw_count")).toLocaleString() + " قطعة" });
                 }
-                if (useAcc && (bearingCost > 0 || getNum("bearing_count") > 0)) {
+                if (isFull && (bearingCost > 0 || getNum("bearing_count") > 0)) {
                     listRows.push({ name: "البلي", amt: bearingCost, note: (qty * getNum("bearing_count")).toLocaleString() + " بلية" });
                 }
                 listRows.push({ name: "المصروفات (النقل والمشال)", amt: transportCost, note: "مصاريف نقل الكمية بالكامل" });
@@ -492,8 +662,14 @@
                     `;
                 }).join("");
 
-                document.getElementById("shift_info_badge").innerText =
-                    "إنتاج الوردية (12 ساعة): الأذرع " + armPerShift.toFixed(1) + " زوج | العجل " + wheelPerShift.toFixed(1) + " زوج";
+                const badgeEl = document.getElementById("shift_info_badge");
+                if (isFull) {
+                    badgeEl.innerText = "إنتاج الوردية (12 ساعة): الأذرع " + armPerShift.toFixed(1) + " زوج | العجل " + wheelPerShift.toFixed(1) + " زوج";
+                } else if (isArmOnly) {
+                    badgeEl.innerText = "إنتاج الوردية (12 ساعة): " + armPerShift.toFixed(1) + " زوج أذرع";
+                } else if (isWheelOnly) {
+                    badgeEl.innerText = "إنتاج الوردية (12 ساعة): " + wheelPerShift.toFixed(1) + " زوج بكرات";
+                }
             } catch (err) {
                 console.error(err);
             } finally {
@@ -503,19 +679,25 @@
 
         function buildInputs() {
             const container = document.getElementById("inputs-container");
-            const coreIds = ["quantity", "sale_price", "trolley_weight", "trolley_bags_input"];
+            const saved = getSavedState();
+
+            const clientEl = document.getElementById("client_name");
+            const dateEl = document.getElementById("entry_date");
+            if (clientEl) clientEl.value = saved.client_name !== undefined ? saved.client_name : "";
+            if (dateEl) dateEl.value = saved.entry_date !== undefined ? saved.entry_date : getTodayISO();
+
             container.innerHTML = fields.map(f => {
-                const isCore = coreIds.includes(f.id);
-                const boxCls = isCore
+                const boxCls = f.core
                     ? "bg-indigo-50/70 p-2.5 rounded-xl border border-indigo-200 transition"
                     : "bg-slate-50 p-2.5 rounded-xl border border-slate-200 transition";
-                const lblCls = isCore
+                const lblCls = f.core
                     ? "block text-[11px] font-bold text-indigo-900 mb-1"
                     : "block text-[11px] font-bold text-slate-600 mb-1";
+                const initialVal = saved[f.id] !== undefined ? saved[f.id] : f.default;
                 return `
                     <div id="wrap_${f.id}" class="${boxCls}">
                         <label class="${lblCls}">${f.label}</label>
-                        <input type="number" step="any" id="${f.id}" value="${f.default}" oninput="runApp('${f.id}')" class="w-full bg-white border border-slate-300 rounded-lg p-1.5 text-center font-bold text-sm text-slate-900 focus:ring-2 focus:ring-indigo-500 outline-none">
+                        <input type="number" step="any" id="${f.id}" value="${initialVal}" oninput="runApp('${f.id}')" class="w-full bg-white border border-slate-300 rounded-lg p-1.5 text-center font-bold text-sm text-slate-900 focus:ring-2 focus:ring-indigo-500 outline-none">
                     </div>
                 `;
             }).join("");
@@ -523,14 +705,48 @@
         }
 
         function clearAllInputs() {
-            fields.forEach(f => {
-                const el = document.getElementById(f.id);
-                if (el) el.value = "";
-            });
+            const mode = parseInt(document.getElementById("mode").value, 10);
+            const clientEl = document.getElementById("client_name");
+            const dateEl = document.getElementById("entry_date");
+
+            if (mode === 1) {
+                if (clientEl) clientEl.value = "";
+                if (dateEl) dateEl.value = "";
+                fields.forEach(f => {
+                    const el = document.getElementById(f.id);
+                    if (el) el.value = "";
+                });
+            } else if (mode === 2) {
+                if (clientEl) clientEl.value = "";
+                if (dateEl) dateEl.value = "";
+                fields.forEach(f => {
+                    const el = document.getElementById(f.id);
+                    if (!el) return;
+                    if (f.group === "arm" || f.group === "arm_only" || f.group === "common") {
+                        el.value = "";
+                    }
+                });
+            } else if (mode === 3) {
+                if (clientEl) clientEl.value = "";
+                if (dateEl) dateEl.value = "";
+                fields.forEach(f => {
+                    const el = document.getElementById(f.id);
+                    if (!el) return;
+                    if (f.group === "wheel" || f.group === "wheel_only" || f.group === "common") {
+                        el.value = "";
+                    }
+                });
+            }
             runApp("clear");
         }
 
         function resetValues() {
+            localStorage.removeItem(STORAGE_KEY);
+            const clientEl = document.getElementById("client_name");
+            const dateEl = document.getElementById("entry_date");
+            if (clientEl) clientEl.value = "";
+            if (dateEl) dateEl.value = getTodayISO();
+
             fields.forEach(f => {
                 const el = document.getElementById(f.id);
                 if (el) el.value = f.default;
@@ -538,6 +754,7 @@
             const modeEl = document.getElementById("mode");
             if (modeEl) modeEl.value = "1";
             runApp("reset");
+            showToast("تمت استعادة القيم الافتراضية ومسح البيانات المحفوظة");
         }
 
         if (document.readyState === "loading") {
