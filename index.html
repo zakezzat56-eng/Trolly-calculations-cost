@@ -53,14 +53,17 @@
                 <button type="button" id="save_mode_btn" onclick="saveDirect()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-md transition">
                     💾 حفظ
                 </button>
-                <button type="button" onclick="clearAllInputs()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-4 py-2.5 rounded-xl text-sm font-bold transition">
+                <button type="button" id="export_word_btn" onclick="exportToWord()" class="bg-sky-600 hover:bg-sky-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-md transition">
+                    📄 Word
+                </button>
+                <button type="button" id="export_pdf_btn" onclick="triggerPrint()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-md transition">
+                    📕 PDF
+                </button>
+                <button type="button" onclick="clearAllInputs()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3.5 py-2.5 rounded-xl text-sm font-bold transition">
                     🗑️ Clear
                 </button>
-                <button type="button" onclick="resetValues()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-sm font-bold transition">
+                <button type="button" onclick="resetValues()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2.5 rounded-xl text-sm font-bold transition">
                     استعادة الافتراضيات
-                </button>
-                <button type="button" id="print_btn" onclick="triggerPrint()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-md transition">
-                    🖨️ طباعة / PDF
                 </button>
             </div>
         </div>
@@ -217,8 +220,8 @@
     </div>
 
     <script>
-        const STORAGE_KEY = "trolley_calculator_saved_v6";
-        const CLIENTS_KEY = "trolley_calculator_clients_v6";
+        const STORAGE_KEY = "trolley_calculator_saved_v7";
+        const CLIENTS_KEY = "trolley_calculator_clients_v7";
 
         const fields = [
             { id: "quantity", label: "الكمية المطلوبة (عدد التروليات)", default: "1000", group: "trolley_only", core: true },
@@ -306,6 +309,119 @@
                     printWin.print();
                 }
             }
+        }
+
+        function exportToWord() {
+            const clientName = (document.getElementById("client_name")?.value || "").trim() || "غير محدد";
+            const entryDate = (document.getElementById("entry_date")?.value || "").trim() || getTodayISO();
+            const modeText = document.getElementById("mode")?.selectedOptions?.[0]?.text || "";
+
+            const rawCost = document.getElementById("black_raw_cost")?.innerText || "0.00";
+            const rawNote = document.getElementById("black_raw_note")?.innerText || "";
+            const castCost = document.getElementById("black_casting_cost")?.innerText || "0.00";
+            const shiftsCount = document.getElementById("black_shifts_count")?.innerText || "0.00";
+            const totalHours = document.getElementById("black_total_hours")?.innerText || "0.0";
+
+            const totalCost = document.getElementById("res_total_cost")?.innerText || "0.00";
+            const unitCost = document.getElementById("res_unit_cost")?.innerText || "";
+            const expenses = document.getElementById("res_expenses")?.innerText || "0.00";
+            const sales = document.getElementById("res_sales")?.innerText || "0.00";
+            const unitSale = document.getElementById("res_unit_sale")?.innerText || "";
+            const totalProfit = document.getElementById("res_total_profit")?.innerText || "0.00";
+            const unitProfit = document.getElementById("res_unit_profit")?.innerText || "";
+            const margin = document.getElementById("res_margin")?.innerText || "0.00%";
+
+            const tableRowsHtml = Array.from(document.querySelectorAll("#table-body tr")).map(tr => {
+                const cells = Array.from(tr.querySelectorAll("td")).map(td =>
+                    `<td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${td.innerText}</td>`
+                ).join("");
+                return `<tr>${cells}</tr>`;
+            }).join("");
+
+            const docHtml = `
+                <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40' lang="ar" dir="rtl">
+                <head>
+                    <meta charset="utf-8">
+                    <title>تقرير تكلفة التروللي</title>
+                    <style>
+                        body { font-family: 'Cairo', Tahoma, Arial, sans-serif; direction: rtl; color: #0f172a; }
+                        h1 { font-size: 20px; margin-bottom: 6px; }
+                        .meta { margin-bottom: 14px; font-size: 13px; color: #334155; }
+                        table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+                        th { background-color: #f1f5f9; border: 1px solid #cbd5e1; padding: 8px; text-align: center; }
+                    </style>
+                </head>
+                <body>
+                    <h1>تقرير حساب تكلفة تصنيع التروللي</h1>
+                    <div class="meta">
+                        <strong>العميل:</strong> ${clientName} &nbsp;|&nbsp;
+                        <strong>التاريخ:</strong> ${entryDate} &nbsp;|&nbsp;
+                        <strong>حالة التصنيع:</strong> ${modeText}
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>إجمالي تكلفة الخامة</th>
+                                <th>تكلفة صب الخامة</th>
+                                <th>إجمالي عدد الورديات</th>
+                                <th>عدد ساعات الورديات</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${rawCost} (${rawNote})</td>
+                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${castCost}</td>
+                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${shiftsCount}</td>
+                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${totalHours}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>التكلفة الكلية</th>
+                                <th>المصروفات</th>
+                                <th>إجمالي المبيعات</th>
+                                <th>صافي الربح</th>
+                                <th>هامش الربح</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${totalCost} (${unitCost})</td>
+                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${expenses}</td>
+                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${sales} (${unitSale})</td>
+                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${totalProfit} (${unitProfit})</td>
+                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${margin}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>بند التكلفة</th>
+                                <th>القيمة (جنيه)</th>
+                                <th>النسبة من التكلفة</th>
+                                <th>ملاحظات وتفاصيل الكمية</th>
+                            </tr>
+                        </thead>
+                        <tbody>${tableRowsHtml}</tbody>
+                    </table>
+                </body>
+                </html>
+            `;
+
+            const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            const safeClient = clientName.replace(/[\\/:*?"<>|]+/g, "_");
+            link.href = url;
+            link.download = `تقرير_التروللي_${safeClient}_${entryDate}.doc`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showToast("تم تصدير ملف Word");
         }
 
         function updateMetaDisplay() {
@@ -408,7 +524,6 @@
             showToast("تم تحميل بيانات " + clientName);
         }
 
-        // حفظ فوري مباشر بدون أي خيارات أو نوافذ
         function saveDirect() {
             const mode = parseInt(document.getElementById("mode").value, 10);
             const saved = getSavedState();
