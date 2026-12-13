@@ -71,6 +71,24 @@
         <!-- تنبيه الحفظ -->
         <div id="save_toast" class="hidden bg-emerald-600 text-white text-center text-sm font-bold py-2.5 px-4 rounded-xl shadow transition no-print"></div>
 
+        <!-- بيانات غلاف Word (Username & Password) -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 print-card no-print">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <span class="text-xs font-extrabold text-slate-700">بيانات صفحة الغلاف (Title Page) عند تصدير Word:</span>
+                <span class="text-[11px] text-slate-400">تظهر في الغلاف الأول لملف Word</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Username (اسم المستخدم)</label>
+                    <input type="text" id="doc_username" placeholder="أدخل Username..." oninput="saveMetaQuietly()" class="w-full bg-white border border-slate-300 rounded-lg p-1.5 text-left font-bold text-sm text-slate-900 focus:ring-2 focus:ring-indigo-500 outline-none" dir="ltr">
+                </div>
+                <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Password (كلمة المرور)</label>
+                    <input type="password" id="doc_password" placeholder="أدخل Password..." oninput="saveMetaQuietly()" class="w-full bg-white border border-slate-300 rounded-lg p-1.5 text-left font-bold text-sm text-slate-900 focus:ring-2 focus:ring-indigo-500 outline-none" dir="ltr">
+                </div>
+            </div>
+        </div>
+
         <!-- العملاء المحفوظون -->
         <div id="saved_clients_bar" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-3.5 print-card no-print">
             <div class="flex flex-wrap items-center gap-2">
@@ -220,8 +238,8 @@
     </div>
 
     <script>
-        const STORAGE_KEY = "trolley_calculator_saved_v7";
-        const CLIENTS_KEY = "trolley_calculator_clients_v7";
+        const STORAGE_KEY = "trolley_calculator_saved_v8";
+        const CLIENTS_KEY = "trolley_calculator_clients_v8";
 
         const fields = [
             { id: "quantity", label: "الكمية المطلوبة (عدد التروليات)", default: "1000", group: "trolley_only", core: true },
@@ -282,6 +300,14 @@
             return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
 
+        function escapeHtml(str) {
+            return String(str || "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
         function showToast(msg) {
             const toast = document.getElementById("save_toast");
             if (!toast) return;
@@ -291,6 +317,13 @@
             window._toastTimer = setTimeout(() => {
                 toast.classList.add("hidden");
             }, 2200);
+        }
+
+        function saveMetaQuietly() {
+            const saved = getSavedState();
+            saved.doc_username = document.getElementById("doc_username")?.value || "";
+            saved.doc_password = document.getElementById("doc_password")?.value || "";
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
         }
 
         function triggerPrint() {
@@ -314,6 +347,8 @@
         function exportToWord() {
             const clientName = (document.getElementById("client_name")?.value || "").trim() || "غير محدد";
             const entryDate = (document.getElementById("entry_date")?.value || "").trim() || getTodayISO();
+            const usernameVal = (document.getElementById("doc_username")?.value || "").trim() || "—";
+            const passwordVal = (document.getElementById("doc_password")?.value || "").trim() || "—";
             const modeText = document.getElementById("mode")?.selectedOptions?.[0]?.text || "";
 
             const rawCost = document.getElementById("black_raw_cost")?.innerText || "0.00";
@@ -333,7 +368,7 @@
 
             const tableRowsHtml = Array.from(document.querySelectorAll("#table-body tr")).map(tr => {
                 const cells = Array.from(tr.querySelectorAll("td")).map(td =>
-                    `<td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${td.innerText}</td>`
+                    `<td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${escapeHtml(td.innerText)}</td>`
                 ).join("");
                 return `<tr>${cells}</tr>`;
             }).join("");
@@ -342,23 +377,87 @@
                 <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40' lang="ar" dir="rtl">
                 <head>
                     <meta charset="utf-8">
-                    <title>تقرير تكلفة التروللي</title>
+                    <title>MASTER - Trolly for overhead conveyor</title>
                     <style>
                         body { font-family: 'Cairo', Tahoma, Arial, sans-serif; direction: rtl; color: #0f172a; }
+                        .title-page {
+                            text-align: center;
+                            padding: 20px;
+                            border: 2px solid #0f172a;
+                            page-break-after: always;
+                        }
+                        .brand-title {
+                            font-size: 36px;
+                            font-weight: 800;
+                            color: #0f2c59;
+                            margin-bottom: 6px;
+                        }
+                        .sub-title {
+                            font-size: 20px;
+                            font-weight: 700;
+                            color: #15803d;
+                            margin-bottom: 18px;
+                        }
+                        .cover-img {
+                            max-width: 340px;
+                            height: auto;
+                            margin: 12px auto;
+                            display: block;
+                            border: 1px solid #cbd5e1;
+                        }
+                        .auth-box {
+                            width: 75%;
+                            margin: 22px auto 0 auto;
+                            border-collapse: collapse;
+                            background-color: #f8fafc;
+                        }
+                        .auth-box td, .auth-box th {
+                            border: 1px solid #94a3b8;
+                            padding: 10px;
+                            font-size: 14px;
+                            text-align: right;
+                        }
                         h1 { font-size: 20px; margin-bottom: 6px; }
                         .meta { margin-bottom: 14px; font-size: 13px; color: #334155; }
-                        table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
-                        th { background-color: #f1f5f9; border: 1px solid #cbd5e1; padding: 8px; text-align: center; }
+                        table.report-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+                        table.report-table th { background-color: #f1f5f9; border: 1px solid #cbd5e1; padding: 8px; text-align: center; }
                     </style>
                 </head>
                 <body>
+                    <div class="title-page">
+                        <div class="brand-title">MASTER</div>
+                        <div class="sub-title">Trolly for overhead conveyor</div>
+                        <img src="cover_master.png" alt="MASTER Trolly for overhead conveyor" class="cover-img" onerror="this.style.display='none';">
+                        <p style="font-size:13px;color:#334155;margin:10px 0;">
+                            بكر تروللي • ذراع تروللي • مسمار تثبيت • تحمّل من -20°C إلى +70°C • جلب بلي ستانلس ستيل مقاوم للصدأ
+                        </p>
+                        <table class="auth-box">
+                            <tr>
+                                <th style="width:35%;">Username</th>
+                                <td dir="ltr" style="text-align:left;font-weight:bold;">${escapeHtml(usernameVal)}</td>
+                            </tr>
+                            <tr>
+                                <th>Password</th>
+                                <td dir="ltr" style="text-align:left;font-weight:bold;">${escapeHtml(passwordVal)}</td>
+                            </tr>
+                            <tr>
+                                <th>العميل</th>
+                                <td>${escapeHtml(clientName)}</td>
+                            </tr>
+                            <tr>
+                                <th>التاريخ</th>
+                                <td>${escapeHtml(entryDate)}</td>
+                            </tr>
+                        </table>
+                    </div>
+
                     <h1>تقرير حساب تكلفة تصنيع التروللي</h1>
                     <div class="meta">
-                        <strong>العميل:</strong> ${clientName} &nbsp;|&nbsp;
-                        <strong>التاريخ:</strong> ${entryDate} &nbsp;|&nbsp;
-                        <strong>حالة التصنيع:</strong> ${modeText}
+                        <strong>العميل:</strong> ${escapeHtml(clientName)} &nbsp;|&nbsp;
+                        <strong>التاريخ:</strong> ${escapeHtml(entryDate)} &nbsp;|&nbsp;
+                        <strong>حالة التصنيع:</strong> ${escapeHtml(modeText)}
                     </div>
-                    <table>
+                    <table class="report-table">
                         <thead>
                             <tr>
                                 <th>إجمالي تكلفة الخامة</th>
@@ -369,14 +468,14 @@
                         </thead>
                         <tbody>
                             <tr>
-                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${rawCost} (${rawNote})</td>
-                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${castCost}</td>
-                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${shiftsCount}</td>
-                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${totalHours}</td>
+                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${escapeHtml(rawCost)} (${escapeHtml(rawNote)})</td>
+                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${escapeHtml(castCost)}</td>
+                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${escapeHtml(shiftsCount)}</td>
+                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${escapeHtml(totalHours)}</td>
                             </tr>
                         </tbody>
                     </table>
-                    <table>
+                    <table class="report-table">
                         <thead>
                             <tr>
                                 <th>التكلفة الكلية</th>
@@ -388,15 +487,15 @@
                         </thead>
                         <tbody>
                             <tr>
-                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${totalCost} (${unitCost})</td>
-                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${expenses}</td>
-                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${sales} (${unitSale})</td>
-                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${totalProfit} (${unitProfit})</td>
-                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${margin}</td>
+                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${escapeHtml(totalCost)} (${escapeHtml(unitCost)})</td>
+                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${escapeHtml(expenses)}</td>
+                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${escapeHtml(sales)} (${escapeHtml(unitSale)})</td>
+                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${escapeHtml(totalProfit)} (${escapeHtml(unitProfit)})</td>
+                                <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${escapeHtml(margin)}</td>
                             </tr>
                         </tbody>
                     </table>
-                    <table>
+                    <table class="report-table">
                         <thead>
                             <tr>
                                 <th>بند التكلفة</th>
@@ -421,7 +520,7 @@
             link.click();
             document.body.removeChild(link);
             setTimeout(() => URL.revokeObjectURL(url), 1000);
-            showToast("تم تصدير ملف Word");
+            showToast("تم تصدير ملف Word بالغلاف");
         }
 
         function updateMetaDisplay() {
@@ -496,7 +595,7 @@
             bar.classList.remove("hidden");
             list.innerHTML = names.map(name => {
                 const safeAttr = name.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-                return `<button type="button" onclick="loadClientRecord('${safeAttr}')" class="bg-slate-100 hover:bg-indigo-100 text-slate-800 hover:text-indigo-800 border border-slate-300 px-3 py-1 rounded-lg text-xs font-bold transition">${name}</button>`;
+                return `<button type="button" onclick="loadClientRecord('${safeAttr}')" class="bg-slate-100 hover:bg-indigo-100 text-slate-800 hover:text-indigo-800 border border-slate-300 px-3 py-1 rounded-lg text-xs font-bold transition">${escapeHtml(name)}</button>`;
             }).join("");
         }
 
@@ -532,6 +631,8 @@
 
             saved.client_name = clientVal;
             saved.entry_date = dateVal;
+            saved.doc_username = document.getElementById("doc_username")?.value || "";
+            saved.doc_password = document.getElementById("doc_password")?.value || "";
             saved.mode = String(mode);
 
             if (mode === 1) {
@@ -814,176 +915,4 @@
                 let unitSale = 0;
                 if (isFull) {
                     const partsSum = getNum("arm_sale_price") + getNum("wheel_sale_price");
-                    unitSale = partsSum > 0 ? partsSum : getNum("sale_price");
-                } else if (isArmOnly) {
-                    unitSale = getNum("arm_sale_price");
-                } else if (isWheelOnly) {
-                    unitSale = getNum("wheel_sale_price");
-                }
-
-                const totalSales = qty * unitSale;
-                const netProfit = totalSales - totalCost;
-                const unitProfit = unitSale - unitCost;
-                const marginPct = totalSales > 0 ? (netProfit / totalSales) * 100 : 0;
-
-                document.getElementById("res_total_cost").innerText = fmt(totalCost) + " ج.م";
-                document.getElementById("res_unit_cost").innerText = "تكلفة الوحدة: " + fmt(unitCost);
-                document.getElementById("res_expenses").innerText = fmt(transportCost) + " ج.م";
-                document.getElementById("res_sales").innerText = fmt(totalSales) + " ج.م";
-                document.getElementById("res_unit_sale").innerText = "سعر الوحدة: " + fmt(unitSale);
-
-                const profitBox = document.getElementById("res_total_profit");
-                profitBox.innerText = fmt(netProfit) + " ج.م";
-                profitBox.className = netProfit < 0 ? "text-lg font-extrabold text-red-600" : "text-lg font-extrabold text-emerald-700";
-
-                document.getElementById("res_unit_profit").innerText = "ربح الوحدة: " + fmt(unitProfit);
-                document.getElementById("res_margin").innerText = marginPct.toFixed(2) + "%";
-
-                const listRows = [];
-                if (useArm) {
-                    listRows.push({ name: "خامة الأذرع", amt: armMatCost, note: armKgNeeded.toFixed(2) + " كجم فعلي / " + armBags + " شيكارة" });
-                    listRows.push({ name: "تكلفة صب الأذرع", amt: armCastCost, note: armShifts.toFixed(2) + " وردية (" + (armShifts * 12).toFixed(1) + " ساعة)" });
-                }
-                if (useWheel) {
-                    listRows.push({ name: "خامة العجل (البكرات)", amt: wheelMatCost, note: wheelKgNeeded.toFixed(2) + " كجم فعلي / " + wheelBags + " شيكارة" });
-                    listRows.push({ name: "تكلفة صب العجل (البكرات)", amt: wheelCastCost, note: wheelShifts.toFixed(2) + " وردية (" + (wheelShifts * 12).toFixed(1) + " ساعة)" });
-                }
-                if (isFull && (screwCost > 0 || getNum("screw_count") > 0)) {
-                    listRows.push({ name: "المسامير والصواميل", amt: screwCost, note: (qty * getNum("screw_count")).toLocaleString() + " قطعة" });
-                }
-                if (isFull && (bearingCost > 0 || getNum("bearing_count") > 0)) {
-                    listRows.push({ name: "البلي", amt: bearingCost, note: (qty * getNum("bearing_count")).toLocaleString() + " بلية" });
-                }
-                listRows.push({ name: "المصروفات (النقل والمشال)", amt: transportCost, note: "مصاريف نقل الكمية بالكامل" });
-
-                const cLabels = [];
-                const cData = [];
-                const cColors = [];
-                if (totalMatCost > 0) { cLabels.push("تكلفة الخامات"); cData.push(totalMatCost); cColors.push("#1e293b"); }
-                if (totalCastCost > 0) { cLabels.push("تكلفة صب الخامة"); cData.push(totalCastCost); cColors.push("#f59e0b"); }
-                if (screwCost + bearingCost > 0) { cLabels.push("المسامير والبلي"); cData.push(screwCost + bearingCost); cColors.push("#4f46e5"); }
-                if (transportCost > 0) { cLabels.push("النقل والمشال"); cData.push(transportCost); cColors.push("#10b981"); }
-
-                drawChart(cLabels, cData, cColors);
-
-                const tbody = document.getElementById("table-body");
-                tbody.innerHTML = listRows.map(r => {
-                    const pct = totalCost > 0 ? ((r.amt / totalCost) * 100).toFixed(1) : "0.0";
-                    return `
-                        <tr class="hover:bg-slate-50 transition">
-                            <td class="p-3.5 font-bold text-slate-800">${r.name}</td>
-                            <td class="p-3.5 text-center font-extrabold text-slate-900">${fmt(r.amt)} ج.م</td>
-                            <td class="p-3.5 text-center text-xs font-bold text-indigo-600">${pct}%</td>
-                            <td class="p-3.5 text-center text-slate-500 text-xs">${r.note}</td>
-                        </tr>
-                    `;
-                }).join("");
-
-                const badgeEl = document.getElementById("shift_info_badge");
-                if (isFull) {
-                    badgeEl.innerText = "إنتاج الوردية (12 ساعة): الأذرع " + armPerShift.toFixed(1) + " زوج | العجل " + wheelPerShift.toFixed(1) + " زوج";
-                } else if (isArmOnly) {
-                    badgeEl.innerText = "إنتاج الوردية (12 ساعة): " + armPerShift.toFixed(1) + " زوج أذرع";
-                } else if (isWheelOnly) {
-                    badgeEl.innerText = "إنتاج الوردية (12 ساعة): " + wheelPerShift.toFixed(1) + " زوج بكرات";
-                }
-            } catch (err) {
-                console.error(err);
-            } finally {
-                busyFlag = false;
-            }
-        }
-
-        function buildInputs() {
-            const container = document.getElementById("inputs-container");
-            const saved = getSavedState();
-
-            const clientEl = document.getElementById("client_name");
-            const dateEl = document.getElementById("entry_date");
-            const modeEl = document.getElementById("mode");
-
-            if (clientEl) clientEl.value = saved.client_name !== undefined ? saved.client_name : "";
-            if (dateEl) dateEl.value = saved.entry_date !== undefined ? saved.entry_date : getTodayISO();
-            if (modeEl && saved.mode) modeEl.value = saved.mode;
-
-            container.innerHTML = fields.map(f => {
-                const boxCls = f.core
-                    ? "bg-indigo-50/70 p-2.5 rounded-xl border border-indigo-200 transition"
-                    : "bg-slate-50 p-2.5 rounded-xl border border-slate-200 transition";
-                const lblCls = f.core
-                    ? "block text-[11px] font-bold text-indigo-900 mb-1"
-                    : "block text-[11px] font-bold text-slate-600 mb-1";
-                const initialVal = saved[f.id] !== undefined ? saved[f.id] : f.default;
-                return `
-                    <div id="wrap_${f.id}" class="${boxCls}">
-                        <label class="${lblCls}">${f.label}</label>
-                        <input type="number" step="any" id="${f.id}" value="${initialVal}" oninput="runApp('${f.id}')" class="w-full bg-white border border-slate-300 rounded-lg p-1.5 text-center font-bold text-sm text-slate-900 focus:ring-2 focus:ring-indigo-500 outline-none">
-                    </div>
-                `;
-            }).join("");
-
-            renderSavedClientsBar();
-            runApp("init");
-        }
-
-        function clearAllInputs() {
-            const mode = parseInt(document.getElementById("mode").value, 10);
-            const clientEl = document.getElementById("client_name");
-            const dateEl = document.getElementById("entry_date");
-
-            if (mode === 1) {
-                if (clientEl) clientEl.value = "";
-                if (dateEl) dateEl.value = "";
-                fields.forEach(f => {
-                    const el = document.getElementById(f.id);
-                    if (el) el.value = "";
-                });
-            } else if (mode === 2) {
-                if (clientEl) clientEl.value = "";
-                if (dateEl) dateEl.value = "";
-                fields.forEach(f => {
-                    const el = document.getElementById(f.id);
-                    if (!el) return;
-                    if (f.group === "arm" || f.group === "arm_only" || f.group === "common") {
-                        el.value = "";
-                    }
-                });
-            } else if (mode === 3) {
-                if (clientEl) clientEl.value = "";
-                if (dateEl) dateEl.value = "";
-                fields.forEach(f => {
-                    const el = document.getElementById(f.id);
-                    if (!el) return;
-                    if (f.group === "wheel" || f.group === "wheel_only" || f.group === "common") {
-                        el.value = "";
-                    }
-                });
-            }
-            runApp("clear");
-        }
-
-        function resetValues() {
-            localStorage.removeItem(STORAGE_KEY);
-            const clientEl = document.getElementById("client_name");
-            const dateEl = document.getElementById("entry_date");
-            if (clientEl) clientEl.value = "";
-            if (dateEl) dateEl.value = getTodayISO();
-
-            fields.forEach(f => {
-                const el = document.getElementById(f.id);
-                if (el) el.value = f.default;
-            });
-            const modeEl = document.getElementById("mode");
-            if (modeEl) modeEl.value = "1";
-            runApp("reset");
-            showToast("تمت الاستعادة");
-        }
-
-        if (document.readyState === "loading") {
-            document.addEventListener("DOMContentLoaded", buildInputs);
-        } else {
-            buildInputs();
-        }
-    </script>
-</body>
-</html>
+                    unitSale = partsSum > 0 ? partsSum : getNum("sale_
