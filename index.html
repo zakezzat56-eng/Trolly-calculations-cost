@@ -511,4 +511,40 @@
                     : "bg-slate-50 p-2.5 rounded-xl border border-slate-200 transition";
                 const lblCls = isCore
                     ? "block text-[11px] font-bold text-indigo-900 mb-1"
-                    : "block text-[11px] font-bold text-slate-600 mb-1
+                    : "block text-[11px] font-bold text-slate-600 mb-1";
+                return `
+                    <div id="wrap_${f.id}" class="${boxCls}">
+                        <label class="${lblCls}">${f.label}</label>
+                        <input type="number" step="any" id="${f.id}" value="${f.default}" oninput="runApp('${f.id}')" class="w-full bg-white border border-slate-300 rounded-lg p-1.5 text-center font-bold text-sm text-slate-900 focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                `;
+            }).join("");
+            runApp("init");
+        }
+
+        function clearAllInputs() {
+            fields.forEach(f => {
+                const el = document.getElementById(f.id);
+                if (el) el.value = "";
+            });
+            runApp("clear");
+        }
+
+        function resetValues() {
+            fields.forEach(f => {
+                const el = document.getElementById(f.id);
+                if (el) el.value = f.default;
+            });
+            const modeEl = document.getElementById("mode");
+            if (modeEl) modeEl.value = "1";
+            runApp("reset");
+        }
+
+        if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", buildInputs);
+        } else {
+            buildInputs();
+        }
+    </script>
+</body>
+</html>
