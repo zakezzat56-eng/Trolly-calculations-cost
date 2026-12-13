@@ -915,4 +915,185 @@
                 let unitSale = 0;
                 if (isFull) {
                     const partsSum = getNum("arm_sale_price") + getNum("wheel_sale_price");
-                    unitSale = partsSum > 0 ? partsSum : getNum("sale_
+                    unitSale = partsSum > 0 ? partsSum : getNum("sale_price");
+                } else if (isArmOnly) {
+                    unitSale = getNum("arm_sale_price");
+                } else if (isWheelOnly) {
+                    unitSale = getNum("wheel_sale_price");
+                }
+
+                const totalSales = qty * unitSale;
+                const netProfit = totalSales - totalCost;
+                const unitProfit = unitSale - unitCost;
+                const marginPct = totalSales > 0 ? (netProfit / totalSales) * 100 : 0;
+
+                document.getElementById("res_total_cost").innerText = fmt(totalCost) + " ج.م";
+                document.getElementById("res_unit_cost").innerText = "تكلفة الوحدة: " + fmt(unitCost);
+                document.getElementById("res_expenses").innerText = fmt(transportCost) + " ج.م";
+                document.getElementById("res_sales").innerText = fmt(totalSales) + " ج.م";
+                document.getElementById("res_unit_sale").innerText = "سعر الوحدة: " + fmt(unitSale);
+
+                const profitBox = document.getElementById("res_total_profit");
+                profitBox.innerText = fmt(netProfit) + " ج.م";
+                profitBox.className = netProfit < 0 ? "text-lg font-extrabold text-red-600" : "text-lg font-extrabold text-emerald-700";
+
+                document.getElementById("res_unit_profit").innerText = "ربح الوحدة: " + fmt(unitProfit);
+                document.getElementById("res_margin").innerText = marginPct.toFixed(2) + "%";
+
+                const listRows = [];
+                if (useArm) {
+                    listRows.push({ name: "خامة الأذرع", amt: armMatCost, note: armKgNeeded.toFixed(2) + " كجم فعلي / " + armBags + " شيكارة" });
+                    listRows.push({ name: "تكلفة صب الأذرع", amt: armCastCost, note: armShifts.toFixed(2) + " وردية (" + (armShifts * 12).toFixed(1) + " ساعة)" });
+                }
+                if (useWheel) {
+                    listRows.push({ name: "خامة العجل (البكرات)", amt: wheelMatCost, note: wheelKgNeeded.toFixed(2) + " كجم فعلي / " + wheelBags + " شيكارة" });
+                    listRows.push({ name: "تكلفة صب العجل (البكرات)", amt: wheelCastCost, note: wheelShifts.toFixed(2) + " وردية (" + (wheelShifts * 12).toFixed(1) + " ساعة)" });
+                }
+                if (isFull && (screwCost > 0 || getNum("screw_count") > 0)) {
+                    listRows.push({ name: "المسامير والصواميل", amt: screwCost, note: (qty * getNum("screw_count")).toLocaleString() + " قطعة" });
+                }
+                if (isFull && (bearingCost > 0 || getNum("bearing_count") > 0)) {
+                    listRows.push({ name: "البلي", amt: bearingCost, note: (qty * getNum("bearing_count")).toLocaleString() + " بلية" });
+                }
+                listRows.push({ name: "المصروفات (النقل والمشال)", amt: transportCost, note: "مصاريف نقل الكمية بالكامل" });
+
+                const cLabels = [];
+                const cData = [];
+                const cColors = [];
+                if (totalMatCost > 0) { cLabels.push("تكلفة الخامات"); cData.push(totalMatCost); cColors.push("#1e293b"); }
+                if (totalCastCost > 0) { cLabels.push("تكلفة صب الخامة"); cData.push(totalCastCost); cColors.push("#f59e0b"); }
+                if (screwCost + bearingCost > 0) { cLabels.push("المسامير والبلي"); cData.push(screwCost + bearingCost); cColors.push("#4f46e5"); }
+                if (transportCost > 0) { cLabels.push("النقل والمشال"); cData.push(transportCost); cColors.push("#10b981"); }
+
+                drawChart(cLabels, cData, cColors);
+
+                const tbody = document.getElementById("table-body");
+                tbody.innerHTML = listRows.map(r => {
+                    const pct = totalCost > 0 ? ((r.amt / totalCost) * 100).toFixed(1) : "0.0";
+                    return `
+                        <tr class="hover:bg-slate-50 transition">
+                            <td class="p-3.5 font-bold text-slate-800">${escapeHtml(r.name)}</td>
+                            <td class="p-3.5 text-center font-extrabold text-slate-900">${fmt(r.amt)} ج.م</td>
+                            <td class="p-3.5 text-center text-xs font-bold text-indigo-600">${pct}%</td>
+                            <td class="p-3.5 text-center text-slate-500 text-xs">${escapeHtml(r.note)}</td>
+                        </tr>
+                    `;
+                }).join("");
+
+                const badgeEl = document.getElementById("shift_info_badge");
+                if (isFull) {
+                    badgeEl.innerText = "إنتاج الوردية (12 ساعة): الأذرع " + armPerShift.toFixed(1) + " زوج | العجل " + wheelPerShift.toFixed(1) + " زوج";
+                } else if (isArmOnly) {
+                    badgeEl.innerText = "إنتاج الوردية (12 ساعة): " + armPerShift.toFixed(1) + " زوج أذرع";
+                } else if (isWheelOnly) {
+                    badgeEl.innerText = "إنتاج الوردية (12 ساعة): " + wheelPerShift.toFixed(1) + " زوج بكرات";
+                }
+            } catch (err) {
+                console.error(err);
+            } finally {
+                busyFlag = false;
+            }
+        }
+
+        function buildInputs() {
+            const container = document.getElementById("inputs-container");
+            const saved = getSavedState();
+
+            const clientEl = document.getElementById("client_name");
+            const dateEl = document.getElementById("entry_date");
+            const modeEl = document.getElementById("mode");
+            const userEl = document.getElementById("doc_username");
+            const passEl = document.getElementById("doc_password");
+
+            if (clientEl) clientEl.value = saved.client_name !== undefined ? saved.client_name : "";
+            if (dateEl) dateEl.value = saved.entry_date !== undefined ? saved.entry_date : getTodayISO();
+            if (modeEl && saved.mode) modeEl.value = saved.mode;
+            if (userEl) userEl.value = saved.doc_username !== undefined ? saved.doc_username : "";
+            if (passEl) passEl.value = saved.doc_password !== undefined ? saved.doc_password : "";
+
+            container.innerHTML = fields.map(f => {
+                const boxCls = f.core
+                    ? "bg-indigo-50/70 p-2.5 rounded-xl border border-indigo-200 transition"
+                    : "bg-slate-50 p-2.5 rounded-xl border border-slate-200 transition";
+                const lblCls = f.core
+                    ? "block text-[11px] font-bold text-indigo-900 mb-1"
+                    : "block text-[11px] font-bold text-slate-600 mb-1";
+                const initialVal = saved[f.id] !== undefined ? saved[f.id] : f.default;
+                return `
+                    <div id="wrap_${f.id}" class="${boxCls}">
+                        <label class="${lblCls}">${f.label}</label>
+                        <input type="number" step="any" id="${f.id}" value="${initialVal}" oninput="runApp('${f.id}')" class="w-full bg-white border border-slate-300 rounded-lg p-1.5 text-center font-bold text-sm text-slate-900 focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                `;
+            }).join("");
+
+            renderSavedClientsBar();
+            runApp("init");
+        }
+
+        function clearAllInputs() {
+            const mode = parseInt(document.getElementById("mode").value, 10);
+            const clientEl = document.getElementById("client_name");
+            const dateEl = document.getElementById("entry_date");
+
+            if (mode === 1) {
+                if (clientEl) clientEl.value = "";
+                if (dateEl) dateEl.value = "";
+                fields.forEach(f => {
+                    const el = document.getElementById(f.id);
+                    if (el) el.value = "";
+                });
+            } else if (mode === 2) {
+                if (clientEl) clientEl.value = "";
+                if (dateEl) dateEl.value = "";
+                fields.forEach(f => {
+                    const el = document.getElementById(f.id);
+                    if (!el) return;
+                    if (f.group === "arm" || f.group === "arm_only" || f.group === "common") {
+                        el.value = "";
+                    }
+                });
+            } else if (mode === 3) {
+                if (clientEl) clientEl.value = "";
+                if (dateEl) dateEl.value = "";
+                fields.forEach(f => {
+                    const el = document.getElementById(f.id);
+                    if (!el) return;
+                    if (f.group === "wheel" || f.group === "wheel_only" || f.group === "common") {
+                        el.value = "";
+                    }
+                });
+            }
+            runApp("clear");
+        }
+
+        function resetValues() {
+            localStorage.removeItem(STORAGE_KEY);
+            const clientEl = document.getElementById("client_name");
+            const dateEl = document.getElementById("entry_date");
+            const userEl = document.getElementById("doc_username");
+            const passEl = document.getElementById("doc_password");
+
+            if (clientEl) clientEl.value = "";
+            if (dateEl) dateEl.value = getTodayISO();
+            if (userEl) userEl.value = "";
+            if (passEl) passEl.value = "";
+
+            fields.forEach(f => {
+                const el = document.getElementById(f.id);
+                if (el) el.value = f.default;
+            });
+            const modeEl = document.getElementById("mode");
+            if (modeEl) modeEl.value = "1";
+            runApp("reset");
+            showToast("تمت الاستعادة");
+        }
+
+        if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", buildInputs);
+        } else {
+            buildInputs();
+        }
+    </script>
+</body>
+</html>
