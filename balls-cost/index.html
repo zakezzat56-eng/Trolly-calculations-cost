@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>حساب تكلفة حبات البلى</title>
+  <!-- مكتبة SheetJS لتصدير ملفات Excel (.xlsx) عند توفر الإنترنت؛ ويوجد بديل تلقائي (.csv) بدون إنترنت -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
   <style>
     :root {
@@ -33,7 +34,7 @@
     }
 
     .container {
-      max-width: 860px;
+      max-width: 800px;
       margin: 0 auto;
     }
 
@@ -42,7 +43,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 12px;
+      margin-bottom: 16px;
       flex-wrap: wrap;
     }
 
@@ -50,6 +51,13 @@
       font-size: 1.35rem;
       margin: 0;
       color: var(--text);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .back-btn {
@@ -61,18 +69,6 @@
       border-radius: 10px;
       font-size: 0.9rem;
       white-space: nowrap;
-    }
-
-    .toolbar-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px 14px;
-      margin-bottom: 16px;
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      align-items: center;
     }
 
     .card {
@@ -107,6 +103,7 @@
       font-size: 0.95rem;
       font-weight: 600;
       cursor: pointer;
+      transition: 0.2s;
     }
 
     .mode-btn.active {
@@ -117,11 +114,11 @@
 
     .grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: 1fr 1fr;
       gap: 14px;
     }
 
-    @media (max-width: 600px) {
+    @media (max-width: 560px) {
       .grid {
         grid-template-columns: 1fr;
       }
@@ -148,26 +145,20 @@
       color: var(--text);
       font-size: 1rem;
       outline: none;
+      transition: border-color 0.2s;
     }
 
     .field input:focus {
       border-color: var(--primary);
     }
 
-    .field input[readonly] {
-      background: #132036;
-      border-color: rgba(56, 189, 248, 0.45);
-      color: var(--primary);
-      font-weight: 700;
-    }
-
     .results-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(2, 1fr);
       gap: 12px;
     }
 
-    @media (max-width: 520px) {
+    @media (max-width: 480px) {
       .results-grid {
         grid-template-columns: 1fr;
       }
@@ -187,7 +178,7 @@
     }
 
     .stat .value {
-      font-size: 1.25rem;
+      font-size: 1.3rem;
       font-weight: 700;
       color: var(--text);
     }
@@ -228,15 +219,27 @@
       color: var(--warning);
     }
 
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
     .btn {
-      padding: 9px 14px;
+      padding: 10px 15px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--card-2);
       color: var(--text);
-      font-size: 0.88rem;
+      font-size: 0.9rem;
       font-weight: 600;
       cursor: pointer;
+    }
+
+    .btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
     }
 
     .btn.primary {
@@ -259,11 +262,38 @@
       border-top: 1px dashed var(--border);
     }
 
+    /* تنسيق الطباعة */
     @media print {
-      body { background: #fff; color: #111827; padding: 0; }
-      .no-print { display: none !important; }
-      .card { background: #fff; border: 1px solid #cbd5e1; box-shadow: none; }
-      .stat, .field input { background: #f8fafc; color: #111827; border: 1px solid #cbd5e1; }
+      body {
+        background: #ffffff;
+        color: #111827;
+        padding: 0;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      .card {
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        box-shadow: none;
+        break-inside: avoid;
+      }
+
+      .stat, .field input {
+        background: #f8fafc;
+        color: #111827;
+        border: 1px solid #cbd5e1;
+      }
+
+      .stat .label, .field label, .note {
+        color: #334155;
+      }
+
+      .stat .value, .header h1, .section-title {
+        color: #0f172a !important;
+      }
     }
   </style>
 </head>
@@ -271,16 +301,9 @@
   <div class="container" data-module="ball-cost">
     <div class="header">
       <h1>⚙️ حساب تكلفة حبات البلى</h1>
-      <div class="no-print">
+      <div class="header-actions no-print">
         <a href="../index.html" class="back-btn" onclick="if (document.referrer && document.referrer.indexOf(location.origin) === 0) { history.back(); return false; }">← العودة إلى master</a>
       </div>
-    </div>
-
-    <div class="toolbar-card no-print">
-      <button type="button" class="btn primary" onclick="printReport()">🖨️ طباعة / حفظ PDF</button>
-      <button type="button" class="btn success" onclick="exportToExcel()">📊 حفظ إكسل شيت (.xlsx)</button>
-      <button type="button" class="btn" onclick="copySummary()">📋 نسخ ملخص الحساب</button>
-      <button type="button" class="btn" onclick="resetBallCostOnly()">↺ إعادة الافتراضي</button>
     </div>
 
     <div class="card">
@@ -290,6 +313,7 @@
           <label for="calcDate">التاريخ</label>
           <input type="date" id="calcDate" oninput="saveAndCalc()" />
         </div>
+
         <div class="field">
           <label for="customerName">اسم العميل</label>
           <input type="text" id="customerName" placeholder="اكتب اسم العميل" oninput="saveAndCalc()" />
@@ -299,8 +323,12 @@
 
     <div class="card">
       <div class="mode-switch no-print">
-        <button type="button" class="mode-btn active" id="btnPair" onclick="setMode('pair')">زوج بكر (ترول كامل)</button>
-        <button type="button" class="mode-btn" id="btnSingle" onclick="setMode('single')">فردة بكر واحدة</button>
+        <button type="button" class="mode-btn active" id="btnPair" onclick="setMode('pair')">
+          زوج بكر (ترول كامل)
+        </button>
+        <button type="button" class="mode-btn" id="btnSingle" onclick="setMode('single')">
+          فردة بكر واحدة
+        </button>
       </div>
 
       <div class="grid">
@@ -316,38 +344,30 @@
 
         <div class="field">
           <label for="ballWeight">وزن البلية الواحدة (جرام)</label>
-          <input type="number" id="ballWeight" value="0.45" min="0" step="0.01" oninput="onWeightChange()" />
-        </div>
-
-        <div class="field">
-          <label for="ballsPerKgInput">عدد البلى في الكيلو (تلقائي)</label>
-          <input type="number" id="ballsPerKgInput" readonly tabindex="-1" />
-        </div>
-
-        <div class="field">
-          <label for="buyPricePerBall">سعر شراء الحبة الواحدة (ج.م)</label>
-          <input type="number" id="buyPricePerBall" value="0.054" min="0" step="0.0001" oninput="onPriceChange('buyBall')" />
+          <input type="number" id="ballWeight" value="0.45" min="0" step="0.01" oninput="saveAndCalc()" />
         </div>
 
         <div class="field">
           <label for="buyPricePerKg">سعر الكيلو شراء (ج.م)</label>
-          <input type="number" id="buyPricePerKg" value="120" min="0" step="0.5" oninput="onPriceChange('buyKg')" />
+          <input type="number" id="buyPricePerKg" value="120" min="0" step="0.5" oninput="saveAndCalc()" />
         </div>
 
         <div class="field">
-          <label for="sellPricePerBall">سعر بيع الحبة الواحدة (ج.م)</label>
-          <input type="number" id="sellPricePerBall" value="0.072" min="0" step="0.0001" oninput="onPriceChange('sellBall')" />
+          <label for="sellPricePerKg">سعر الكيلو بيع للعميل (ج.م)</label>
+          <input type="number" id="sellPricePerKg" value="160" min="0" step="0.5" oninput="saveAndCalc()" />
         </div>
 
         <div class="field">
-          <label for="sellPricePerKg">سعر الكيلو بيع للعميل — إجمالي تلقائي (ج.م)</label>
-          <input type="number" id="sellPricePerKg" value="160" min="0" step="0.5" oninput="onPriceChange('sellKg')" />
-        </div>
-
-        <div class="field" style="grid-column: 1 / -1;">
           <label for="extraExpenses">مصاريف إضافية (شحن / تغليف - ج.م)</label>
           <input type="number" id="extraExpenses" value="0" min="0" step="1" oninput="saveAndCalc()" />
         </div>
+      </div>
+
+      <div class="actions no-print">
+        <button type="button" class="btn primary" onclick="printReport()">🖨️ طباعة / حفظ PDF</button>
+        <button type="button" class="btn success" onclick="exportToExcel()">📊 حفظ إكسل شيت (.xlsx)</button>
+        <button type="button" class="btn" onclick="copySummary()">📋 نسخ ملخص الحساب</button>
+        <button type="button" class="btn" onclick="resetBallCostOnly()">↺ إعادة الافتراضي</button>
       </div>
     </div>
 
@@ -358,42 +378,39 @@
           <div class="label">إجمالي عدد حبات البلى</div>
           <div class="value" id="totalBalls">0 بلية</div>
         </div>
+
         <div class="stat blue">
           <div class="label">الوزن الإجمالي للبلى</div>
           <div class="value" id="totalWeight">0.000 كجم</div>
         </div>
-        <div class="stat">
-          <div class="label">عدد البلى في الكيلو</div>
-          <div class="value" id="ballsPerKgStat">0 بلية/كجم</div>
-        </div>
+
         <div class="stat warn">
           <div class="label">إجمالي التكلفة (شراء + مصاريف)</div>
           <div class="value" id="totalCostWithExp">0.00 ج.م</div>
         </div>
+
         <div class="stat highlight">
           <div class="label">إجمالي البيع النهائي للعميل</div>
           <div class="value" id="totalSellPrice">0.00 ج.م</div>
         </div>
+
         <div class="stat highlight" id="profitCard">
           <div class="label">صافي الربح (ج.م)</div>
           <div class="value" id="netProfit">0.00 ج.م</div>
         </div>
-        <div class="stat" style="grid-column: 1 / -1;">
+
+        <div class="stat">
           <div class="label">نسبة الربح على التكلفة</div>
           <div class="value" id="profitMargin">0.0%</div>
         </div>
       </div>
+
       <div class="note" id="detailsInfo"></div>
     </div>
   </div>
 
   <script>
     const BALL_STORAGE_KEY = 'master_ball_cost_state_v1';
-
-    function safeNum(v) {
-      const n = parseFloat(v);
-      return Number.isFinite(n) && n >= 0 ? n : 0;
-    }
 
     function getTodayISO() {
       const d = new Date();
@@ -414,7 +431,6 @@
     };
 
     let currentMode = 'pair';
-    let isSyncing = false;
 
     function loadBallState() {
       try {
@@ -430,68 +446,27 @@
         mode: currentMode,
         calcDate: document.getElementById('calcDate').value || getTodayISO(),
         customerName: document.getElementById('customerName').value || '',
-        count: safeNum(document.getElementById('trolleyCount').value),
-        ballsPerUnit: safeNum(document.getElementById('ballsPerUnit').value),
-        ballWeight: safeNum(document.getElementById('ballWeight').value),
-        buyPricePerKg: safeNum(document.getElementById('buyPricePerKg').value),
-        sellPricePerKg: safeNum(document.getElementById('sellPricePerKg').value),
-        extraExpenses: safeNum(document.getElementById('extraExpenses').value)
+        count: parseFloat(document.getElementById('trolleyCount').value) || 0,
+        ballsPerUnit: parseFloat(document.getElementById('ballsPerUnit').value) || 0,
+        ballWeight: parseFloat(document.getElementById('ballWeight').value) || 0,
+        buyPricePerKg: parseFloat(document.getElementById('buyPricePerKg').value) || 0,
+        sellPricePerKg: parseFloat(document.getElementById('sellPricePerKg').value) || 0,
+        extraExpenses: parseFloat(document.getElementById('extraExpenses').value) || 0
       };
-      try { localStorage.setItem(BALL_STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
-    }
-
-    function getBallsPerKg() {
-      const w = safeNum(document.getElementById('ballWeight').value);
-      return w > 0 ? 1000 / w : 0;
-    }
-
-    function syncUnitPriceInputs(source) {
-      if (isSyncing) return;
-      isSyncing = true;
       try {
-        const ballsPerKg = getBallsPerKg();
-        const buyKgEl = document.getElementById('buyPricePerKg');
-        const buyBallEl = document.getElementById('buyPricePerBall');
-        const sellKgEl = document.getElementById('sellPricePerKg');
-        const sellBallEl = document.getElementById('sellPricePerBall');
-
-        if (source === 'buyBall') {
-          buyKgEl.value = (safeNum(buyBallEl.value) * ballsPerKg).toFixed(2);
-        } else if (source === 'buyKg') {
-          buyBallEl.value = ballsPerKg > 0 ? (safeNum(buyKgEl.value) / ballsPerKg).toFixed(4) : '0';
-        } else if (source === 'sellBall') {
-          sellKgEl.value = (safeNum(sellBallEl.value) * ballsPerKg).toFixed(2);
-        } else if (source === 'sellKg') {
-          sellBallEl.value = ballsPerKg > 0 ? (safeNum(sellKgEl.value) / ballsPerKg).toFixed(4) : '0';
-        } else {
-          buyBallEl.value = ballsPerKg > 0 ? (safeNum(buyKgEl.value) / ballsPerKg).toFixed(4) : '0';
-          sellBallEl.value = ballsPerKg > 0 ? (safeNum(sellKgEl.value) / ballsPerKg).toFixed(4) : '0';
-        }
-      } finally {
-        isSyncing = false;
-      }
-    }
-
-    function onWeightChange() {
-      syncUnitPriceInputs('weight');
-      saveAndCalc();
-    }
-
-    function onPriceChange(source) {
-      syncUnitPriceInputs(source);
-      saveAndCalc();
+        localStorage.setItem(BALL_STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
     }
 
     function applyBallState(state) {
       document.getElementById('calcDate').value = state.calcDate || getTodayISO();
       document.getElementById('customerName').value = state.customerName || '';
-      document.getElementById('trolleyCount').value = safeNum(state.count);
-      document.getElementById('ballsPerUnit').value = safeNum(state.ballsPerUnit);
-      document.getElementById('ballWeight').value = safeNum(state.ballWeight);
-      document.getElementById('buyPricePerKg').value = safeNum(state.buyPricePerKg);
-      document.getElementById('sellPricePerKg').value = safeNum(state.sellPricePerKg);
-      document.getElementById('extraExpenses').value = safeNum(state.extraExpenses);
-      syncUnitPriceInputs('init');
+      document.getElementById('trolleyCount').value = state.count;
+      document.getElementById('ballsPerUnit').value = state.ballsPerUnit;
+      document.getElementById('ballWeight').value = state.ballWeight;
+      document.getElementById('buyPricePerKg').value = state.buyPricePerKg;
+      document.getElementById('sellPricePerKg').value = state.sellPricePerKg;
+      document.getElementById('extraExpenses').value = state.extraExpenses;
       setMode(state.mode || 'pair', false);
     }
 
@@ -527,8 +502,7 @@
     }
 
     function formatNum(num, decimals = 0) {
-      const val = Number.isFinite(num) ? num : 0;
-      return val.toLocaleString('en-US', {
+      return Number(num).toLocaleString('en-US', {
         minimumFractionDigits: decimals,
         maximumFractionDigits: decimals
       });
@@ -537,16 +511,12 @@
     function getMetrics() {
       const calcDate = document.getElementById('calcDate').value || getTodayISO();
       const customerName = (document.getElementById('customerName').value || '').trim();
-      const count = safeNum(document.getElementById('trolleyCount').value);
-      const ballsPerUnit = safeNum(document.getElementById('ballsPerUnit').value);
-      const ballWeightGram = safeNum(document.getElementById('ballWeight').value);
-      const buyPricePerKg = safeNum(document.getElementById('buyPricePerKg').value);
-      const sellPricePerKg = safeNum(document.getElementById('sellPricePerKg').value);
-      const extraExpenses = safeNum(document.getElementById('extraExpenses').value);
-
-      const ballsPerKg = ballWeightGram > 0 ? 1000 / ballWeightGram : 0;
-      const buyPerBall = safeNum(document.getElementById('buyPricePerBall').value);
-      const sellPerBall = safeNum(document.getElementById('sellPricePerBall').value);
+      const count = parseFloat(document.getElementById('trolleyCount').value) || 0;
+      const ballsPerUnit = parseFloat(document.getElementById('ballsPerUnit').value) || 0;
+      const ballWeightGram = parseFloat(document.getElementById('ballWeight').value) || 0;
+      const buyPricePerKg = parseFloat(document.getElementById('buyPricePerKg').value) || 0;
+      const sellPricePerKg = parseFloat(document.getElementById('sellPricePerKg').value) || 0;
+      const extraExpenses = parseFloat(document.getElementById('extraExpenses').value) || 0;
 
       const totalBalls = count * ballsPerUnit;
       const totalWeightKg = (totalBalls * ballWeightGram) / 1000;
@@ -560,6 +530,10 @@
       const unitBuyCost = unitWeightKg * buyPricePerKg;
       const unitSellPrice = unitWeightKg * sellPricePerKg;
 
+      const ballsPerKg = ballWeightGram > 0 ? 1000 / ballWeightGram : 0;
+      const buyPerBall = ballsPerKg > 0 ? buyPricePerKg / ballsPerKg : 0;
+      const sellPerBall = ballsPerKg > 0 ? sellPricePerKg / ballsPerKg : 0;
+
       return {
         calcDate, customerName, count, ballsPerUnit, ballWeightGram, buyPricePerKg, sellPricePerKg, extraExpenses,
         totalBalls, totalWeightKg, totalBuyCost, totalCostWithExp, totalSellPrice,
@@ -569,10 +543,9 @@
 
     function calculate() {
       const m = getMetrics();
-      document.getElementById('ballsPerKgInput').value = m.ballsPerKg > 0 ? m.ballsPerKg.toFixed(0) : '0';
+
       document.getElementById('totalBalls').textContent = `${formatNum(m.totalBalls, 0)} بلية`;
       document.getElementById('totalWeight').textContent = `${formatNum(m.totalWeightKg, 3)} كجم`;
-      document.getElementById('ballsPerKgStat').textContent = `${formatNum(m.ballsPerKg, 0)} بلية/كجم`;
       document.getElementById('totalCostWithExp').textContent = `${formatNum(m.totalCostWithExp, 2)} ج.م`;
       document.getElementById('totalSellPrice').textContent = `${formatNum(m.totalSellPrice, 2)} ج.م`;
       document.getElementById('netProfit').textContent = `${formatNum(m.netProfit, 2)} ج.م`;
@@ -586,10 +559,13 @@
       document.getElementById('detailsInfo').innerHTML =
         `📦 تكلفة شراء خام لـ <b>${unitName}</b>: <b>${formatNum(m.unitBuyCost, 3)} ج.م</b> | بيع: <b>${formatNum(m.unitSellPrice, 3)} ج.م</b>` +
         ` (شراء خام الكل: <b>${formatNum(m.totalBuyCost, 2)} ج.م</b> + مصاريف: <b>${formatNum(m.extraExpenses, 2)} ج.م</b>)<br>` +
-        `⚖️ الحبة (${m.ballWeightGram} جم): شراء <b>${formatNum(m.buyPerBall, 4)} ج.م</b> | بيع <b>${formatNum(m.sellPerBall, 4)} ج.م</b> — الكيلو ≈ <b>${formatNum(m.ballsPerKg, 0)} بلية</b>.`;
+        `⚖️ متوسط الحباية (${m.ballWeightGram} جم): شراء <b>${formatNum(m.buyPerBall, 4)} ج.م</b> | بيع <b>${formatNum(m.sellPerBall, 4)} ج.م</b>` +
+        (m.ballsPerKg > 0 ? ` — الكيلو ≈ <b>${formatNum(m.ballsPerKg, 0)} بلية</b>.` : '');
     }
 
-    function printReport() { window.print(); }
+    function printReport() {
+      window.print();
+    }
 
     function sanitizeFilename(name) {
       return (name || 'customer').replace(/[\\/:*?"<>|]+/g, '-').trim();
@@ -598,23 +574,23 @@
     function exportToExcel() {
       const m = getMetrics();
       const modeLabel = currentMode === 'pair' ? 'زوج بكر (ترول كامل)' : 'فردة بكر واحدة';
-      const baseName = `حساب-تكلفة-حبات-البلى-${sanitizeFilename(m.customerName || 'عميل')}-${m.calcDate}`;
+      const safeCustomer = sanitizeFilename(m.customerName || 'عميل');
+      const baseName = `حساب-تكلفة-حبات-البلى-${safeCustomer}-${m.calcDate}`;
 
       const rows = [
         ['البند', 'القيمة'],
         ['التاريخ', m.calcDate],
         ['اسم العميل', m.customerName || '—'],
         ['نوع الحساب', modeLabel],
-        ['الكمية', m.count],
+        ['الكمية (ترولات / فرد)', m.count],
         ['عدد حبات البلى في الوحدة', m.ballsPerUnit],
         ['وزن البلية الواحدة (جم)', m.ballWeightGram],
-        ['عدد البلى في الكيلو', Number(m.ballsPerKg.toFixed(0))],
         ['إجمالي عدد حبات البلى', m.totalBalls],
         ['الوزن الإجمالي (كجم)', Number(m.totalWeightKg.toFixed(3))],
-        ['سعر شراء الحبة (ج.م)', Number(m.buyPerBall.toFixed(4))],
-        ['سعر الكيلو شراء (ج.م)', Number(m.buyPricePerKg.toFixed(2))],
-        ['سعر بيع الحبة (ج.م)', Number(m.sellPerBall.toFixed(4))],
-        ['سعر الكيلو بيع للعميل (ج.م)', Number(m.sellPricePerKg.toFixed(2))],
+        ['سعر الكيلو شراء (ج.م)', m.buyPricePerKg],
+        ['سعر الكيلو بيع للعميل (ج.م)', m.sellPricePerKg],
+        ['إجمالي الشراء الخام (ج.م)', Number(m.totalBuyCost.toFixed(2))],
+        ['مصاريف إضافية (ج.م)', m.extraExpenses],
         ['إجمالي التكلفة شامل المصاريف (ج.م)', Number(m.totalCostWithExp.toFixed(2))],
         ['إجمالي البيع النهائي للعميل (ج.م)', Number(m.totalSellPrice.toFixed(2))],
         ['صافي الربح (ج.م)', Number(m.netProfit.toFixed(2))],
@@ -623,14 +599,17 @@
 
       if (window.XLSX) {
         const ws = XLSX.utils.aoa_to_sheet(rows);
-        ws['!cols'] = [{ wch: 38 }, { wch: 24 }];
+        ws['!cols'] = [{ wch: 36 }, { wch: 24 }];
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'حساب البلى');
         XLSX.writeFile(wb, `${baseName}.xlsx`);
         return;
       }
 
-      const csv = '\uFEFF' + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+      // بديل تلقائي عند عدم توفر الإنترنت: CSV بترميز UTF-8 BOM يفتح مباشرة في Excel بالعربية
+      const csv = '\uFEFF' + rows.map((r) =>
+        r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')
+      ).join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -648,15 +627,19 @@
       const text = [
         `حساب تكلفة حبات البلى (${modeLabel})`,
         `التاريخ: ${m.calcDate} | العميل: ${m.customerName || '—'}`,
-        `عدد البلى في الكيلو: ${formatNum(m.ballsPerKg, 0)} بلية/كجم`,
+        `الكمية: ${formatNum(m.count, 0)} | حبات/وحدة: ${formatNum(m.ballsPerUnit, 0)}`,
         `إجمالي البلى: ${formatNum(m.totalBalls, 0)} بلية | الوزن: ${formatNum(m.totalWeightKg, 3)} كجم`,
-        `سعر الحبة شراء: ${formatNum(m.buyPerBall, 4)} ج.م | الكيلو: ${formatNum(m.buyPricePerKg, 2)} ج.م`,
-        `سعر الحبة بيع: ${formatNum(m.sellPerBall, 4)} ج.م | الكيلو: ${formatNum(m.sellPricePerKg, 2)} ج.م`,
-        `إجمالي التكلفة: ${formatNum(m.totalCostWithExp, 2)} ج.م | البيع: ${formatNum(m.totalSellPrice, 2)} ج.م`,
+        `سعر الكيلو شراء: ${formatNum(m.buyPricePerKg, 2)} ج.م | بيع: ${formatNum(m.sellPricePerKg, 2)} ج.م`,
+        `إجمالي التكلفة (شامل المصاريف): ${formatNum(m.totalCostWithExp, 2)} ج.م`,
+        `إجمالي البيع للعميل: ${formatNum(m.totalSellPrice, 2)} ج.م`,
         `صافي الربح: ${formatNum(m.netProfit, 2)} ج.م (${formatNum(m.marginPct, 1)}%)`
       ].join('\n');
 
-      navigator.clipboard?.writeText(text).then(() => alert('تم نسخ ملخص الحساب.')).catch(() => prompt('انسخ الملخص يدوياً:', text));
+      navigator.clipboard?.writeText(text).then(() => {
+        alert('تم نسخ ملخص الحساب.');
+      }).catch(() => {
+        prompt('انسخ الملخص يدوياً:', text);
+      });
     }
 
     function resetBallCostOnly() {
