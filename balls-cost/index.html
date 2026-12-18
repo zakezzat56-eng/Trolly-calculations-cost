@@ -378,7 +378,7 @@
 
     .statement-modal {
       width: 100%;
-      max-width: 680px;
+      max-width: 720px;
       background: #ffffff;
       color: #0f172a;
       border-radius: 16px;
@@ -395,7 +395,7 @@
       gap: 12px;
       border-bottom: 2px solid #0f172a;
       padding-bottom: 12px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
       flex-wrap: wrap;
     }
 
@@ -409,6 +409,35 @@
       font-size: 0.9rem;
       color: #334155;
       margin-top: 4px;
+    }
+
+    .statement-picker {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+    }
+
+    .statement-picker label {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .statement-picker select {
+      flex: 1;
+      min-width: 220px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #94a3b8;
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 0.92rem;
     }
 
     .statement-table {
@@ -504,7 +533,8 @@
         padding: 0 !important;
       }
 
-      body.printing-statement .statement-actions {
+      body.printing-statement .statement-actions,
+      body.printing-statement .statement-picker {
         display: none !important;
       }
     }
@@ -519,7 +549,6 @@
       </div>
     </div>
 
-    <!-- شريط التحكم العلوي تحت الهيدر مباشرة -->
     <div class="toolbar-card no-print">
       <button type="button" class="btn primary" onclick="printReport()">🖨️ طباعة / حفظ PDF</button>
       <button type="button" class="btn statement" onclick="openCustomerStatement()">📄 بيان العميل</button>
@@ -636,7 +665,6 @@
       <div class="note" id="detailsInfo"></div>
     </div>
 
-    <!-- سجل العمليات والعملاء الذين تم البيع لهم -->
     <div class="card no-print">
       <div class="section-head">
         <div class="section-title">📋 سجل العمليات والعملاء الذين تم البيع لهم</div>
@@ -686,7 +714,7 @@
     </div>
   </div>
 
-  <!-- بيان العميل المنبثق للطباعة من الداخل -->
+  <!-- بيان العميل المنبثق مع قائمة اختيار كل عميل على حدة -->
   <div class="statement-backdrop" id="statementBackdrop" onclick="if (event.target === this) closeCustomerStatement()">
     <div class="statement-modal" id="statementModal">
       <div class="statement-top">
@@ -697,8 +725,16 @@
         <div class="statement-actions">
           <button type="button" class="btn primary" onclick="printCustomerStatement()">🖨️ طباعة البيان</button>
           <button type="button" class="btn" onclick="copyStatementText()">📋 نسخ البيان</button>
+          <button type="button" class="btn" onclick="copyAllCustomersStatements()">📋 كل العملاء</button>
           <button type="button" class="btn" onclick="closeCustomerStatement()">✕ إغلاق</button>
         </div>
+      </div>
+
+      <div class="statement-picker">
+        <label for="stmtCustomerSelect">اختر العميل:</label>
+        <select id="stmtCustomerSelect" onchange="onStatementCustomerChange()"></select>
+        <button type="button" class="btn sm" onclick="stepStatementCustomer(-1)">→ السابق</button>
+        <button type="button" class="btn sm" onclick="stepStatementCustomer(1)">التالي ←</button>
       </div>
 
       <table class="statement-table">
@@ -769,7 +805,7 @@
 
     let currentMode = 'pair';
     let isSyncing = false;
-    let activeStatementRecord = null;
+    let activeStatementData = null;
 
     function loadBallState() {
       try {
@@ -1078,20 +1114,130 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function openStatementById(id) {
-      const r = loadSalesLedger().find((item) => item.id === id);
-      if (!r) return;
-      activeStatementRecord = r;
-      renderStatementView({
-        customerName: r.customerName,
+    function populateStatementPicker(selectedValue = 'current') {
+      const records = loadSalesLedger();
+      const select = document.getElementById('stmtCustomerSelect');
+      const options = [
+        `<option value="current">العملية الحالية (غير محفوظة)</option>`,
+        ...records.map((r) =>
+          `<option value="${escapeHtml(r.id)}">${escapeHtml(r.customerName || 'عميل')} — ${escapeHtml(r.calcDate || '')} (${formatNum(r.totalSellPrice, 2)} ج.م)</option>`
+        )
+      ];
+      select.innerHTML = options.join('');
+      const exists = Array.from(select.options).some((o) => o.value === selectedValue);
+      select.value = exists ? selectedValue : 'current';
+    }
+
+    function getCurrentStatementPayload() {
+      const m = getMetrics();
+      const modeLabel = currentMode === 'pair' ? 'زوج بكر (ترول كامل)' : 'فردة بكر واحدة';
+      return {
+        customerName: m.customerName || 'عميل بدون اسم',
+        calcDate: m.calcDate,
+        sellPerBall: m.sellPerBall,
+        totalBalls: m.totalBalls,
+        totalWeightKg: m.totalWeightKg,
+        unitQty: `${modeLabel} × ${formatNum(m.count, 0)}`,
+        sellPricePerKg: m.sellPricePerKg,
+        totalSellPrice: m.totalSellPrice
+      };
+    }
+
+    function recordToStatementPayload(r) {
+      return {
+        customerName: r.customerName || 'عميل بدون اسم',
         calcDate: r.calcDate,
         sellPerBall: r.sellPerBall,
         totalBalls: r.totalBalls,
         totalWeightKg: r.totalWeightKg,
-        unitQty: `${r.modeLabel} × ${formatNum(r.count, 0)}`,
+        unitQty: `${r.modeLabel || 'وحدة'} × ${formatNum(r.count, 0)}`,
         sellPricePerKg: r.sellPricePerKg,
         totalSellPrice: r.totalSellPrice
-      });
+      };
+    }
+
+    function onStatementCustomerChange() {
+      const val = document.getElementById('stmtCustomerSelect').value;
+      if (val === 'current') {
+        renderStatementView(getCurrentStatementPayload());
+        return;
+      }
+      const r = loadSalesLedger().find((item) => item.id === val);
+      if (r) renderStatementView(recordToStatementPayload(r));
+    }
+
+    function stepStatementCustomer(dir) {
+      const select = document.getElementById('stmtCustomerSelect');
+      if (!select.options.length) return;
+      const nextIdx = (select.selectedIndex + dir + select.options.length) % select.options.length;
+      select.selectedIndex = nextIdx;
+      onStatementCustomerChange();
+    }
+
+    function openStatementById(id) {
+      const r = loadSalesLedger().find((item) => item.id === id);
+      if (!r) return;
+      populateStatementPicker(id);
+      renderStatementView(recordToStatementPayload(r));
+      document.getElementById('statementBackdrop').classList.add('open');
+    }
+
+    function openCustomerStatement() {
+      populateStatementPicker('current');
+      renderStatementView(getCurrentStatementPayload());
+      document.getElementById('statementBackdrop').classList.add('open');
+    }
+
+    function renderStatementView(data) {
+      activeStatementData = data;
+      document.getElementById('stmtMeta').textContent =
+        `العميل: ${data.customerName || '—'} | التاريخ: ${data.calcDate}`;
+      document.getElementById('stmtBallPrice').textContent = `${formatNum(data.sellPerBall, 4)} ج.م`;
+      document.getElementById('stmtTotalBalls').textContent = `${formatNum(data.totalBalls, 0)} بلية`;
+      document.getElementById('stmtTotalWeight').textContent = `${formatNum(data.totalWeightKg, 3)} كجم`;
+      document.getElementById('stmtUnitQty').textContent = data.unitQty || '—';
+      document.getElementById('stmtSellKg').textContent = `${formatNum(data.sellPricePerKg, 2)} ج.م`;
+      document.getElementById('stmtTotalSell').textContent = `${formatNum(data.totalSellPrice, 2)} ج.م`;
+    }
+
+    function closeCustomerStatement() {
+      document.getElementById('statementBackdrop').classList.remove('open');
+      document.body.classList.remove('printing-statement');
+    }
+
+    function printCustomerStatement() {
+      document.getElementById('statementBackdrop').classList.add('open');
+      document.body.classList.add('printing-statement');
+      window.print();
+      setTimeout(() => {
+        document.body.classList.remove('printing-statement');
+      }, 250);
+    }
+
+    function copyStatementText() {
+      const m = activeStatementData || getCurrentStatementPayload();
+      const text = [
+        `بيان حساب حبات البلى — MASTER`,
+        `العميل: ${m.customerName || '—'} | التاريخ: ${m.calcDate}`,
+        `سعر البلية: ${formatNum(m.sellPerBall, 4)} ج.م`,
+        `إجمالي عدد البلى: ${formatNum(m.totalBalls, 0)} بلية`,
+        `الوزن الإجمالي: ${formatNum(m.totalWeightKg, 3)} كجم`,
+        `إجمالي البيع النهائي: ${formatNum(m.totalSellPrice, 2)} ج.م`
+      ].join('\n');
+      navigator.clipboard?.writeText(text).then(() => alert('تم نسخ بيان العميل.')).catch(() => prompt('انسخ البيان يدوياً:', text));
+    }
+
+    function copyAllCustomersStatements() {
+      const records = loadSalesLedger();
+      if (!records.length) {
+        alert('لا توجد عمليات محفوظة للعملاء.');
+        return;
+      }
+      const text = records.map((r, i) => [
+        `${i + 1}) ${r.customerName || 'عميل'} (${r.calcDate})`,
+        `   سعر البلية: ${formatNum(r.sellPerBall, 4)} ج.م | عدد البلى: ${formatNum(r.totalBalls, 0)} | الوزن: ${formatNum(r.totalWeightKg, 3)} كجم | الإجمالي: ${formatNum(r.totalSellPrice, 2)} ج.م`
+      ].join('\n')).join('\n\n');
+      navigator.clipboard?.writeText(text).then(() => alert('تم نسخ بيانات كل العملاء.')).catch(() => prompt('انسخ البيانات يدوياً:', text));
     }
 
     function deleteSaleById(id) {
@@ -1142,61 +1288,6 @@
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-    }
-
-    function renderStatementView(data) {
-      document.getElementById('stmtMeta').textContent =
-        `العميل: ${data.customerName || '—'} | التاريخ: ${data.calcDate}`;
-      document.getElementById('stmtBallPrice').textContent = `${formatNum(data.sellPerBall, 4)} ج.م`;
-      document.getElementById('stmtTotalBalls').textContent = `${formatNum(data.totalBalls, 0)} بلية`;
-      document.getElementById('stmtTotalWeight').textContent = `${formatNum(data.totalWeightKg, 3)} كجم`;
-      document.getElementById('stmtUnitQty').textContent = data.unitQty || '—';
-      document.getElementById('stmtSellKg').textContent = `${formatNum(data.sellPricePerKg, 2)} ج.م`;
-      document.getElementById('stmtTotalSell').textContent = `${formatNum(data.totalSellPrice, 2)} ج.م`;
-      document.getElementById('statementBackdrop').classList.add('open');
-    }
-
-    function openCustomerStatement() {
-      const m = getMetrics();
-      const modeLabel = currentMode === 'pair' ? 'زوج بكر (ترول كامل)' : 'فردة بكر واحدة';
-      activeStatementRecord = null;
-      renderStatementView({
-        customerName: m.customerName,
-        calcDate: m.calcDate,
-        sellPerBall: m.sellPerBall,
-        totalBalls: m.totalBalls,
-        totalWeightKg: m.totalWeightKg,
-        unitQty: `${modeLabel} × ${formatNum(m.count, 0)}`,
-        sellPricePerKg: m.sellPricePerKg,
-        totalSellPrice: m.totalSellPrice
-      });
-    }
-
-    function closeCustomerStatement() {
-      document.getElementById('statementBackdrop').classList.remove('open');
-      document.body.classList.remove('printing-statement');
-    }
-
-    function printCustomerStatement() {
-      document.getElementById('statementBackdrop').classList.add('open');
-      document.body.classList.add('printing-statement');
-      window.print();
-      setTimeout(() => {
-        document.body.classList.remove('printing-statement');
-      }, 250);
-    }
-
-    function copyStatementText() {
-      const m = activeStatementRecord || getMetrics();
-      const text = [
-        `بيان حساب حبات البلى — MASTER`,
-        `العميل: ${m.customerName || '—'} | التاريخ: ${m.calcDate}`,
-        `سعر البلية: ${formatNum(m.sellPerBall, 4)} ج.م`,
-        `إجمالي عدد البلى: ${formatNum(m.totalBalls, 0)} بلية`,
-        `الوزن الإجمالي: ${formatNum(m.totalWeightKg, 3)} كجم`,
-        `إجمالي البيع النهائي: ${formatNum(m.totalSellPrice, 2)} ج.م`
-      ].join('\n');
-      navigator.clipboard?.writeText(text).then(() => alert('تم نسخ بيان العميل.')).catch(() => prompt('انسخ البيان يدوياً:', text));
     }
 
     function printReport() {
