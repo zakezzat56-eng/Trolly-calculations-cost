@@ -102,44 +102,7 @@
             <div class="flex items-center gap-3 w-full sm:w-auto">
                 <span class="bg-indigo-100 text-indigo-700 p-2.5 rounded-xl font-bold text-sm">حالة التصنيع:</span>
                 <select id="mode" onchange="onModeChange()" class="flex-1 sm:w-80 bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-800 font-bold focus:ring-2 focus:ring-indigo-500 outline-none">
-                    <script>
-  (function () {
-    const ballsOption = document.querySelector('select option[value="balls"]');
-    const modeSelect = ballsOption ? ballsOption.closest('select') : null;
-    if (!modeSelect) return;
-
-    const BALL_COST_URL = './balls-cost/index.html';
-
-    // لو كان في حفظ تلقائي للوضع السابق في localStorage، امنع بقاء "balls" كقيمة محفوظة
-    modeSelect.addEventListener('change', function (e) {
-      if (e.target.value === 'balls') {
-        try {
-          for (let i = 0; i < localStorage.length; i++) {
-            const k = localStorage.key(i);
-            if (k && /mode|calc|type|tab/i.test(k) && localStorage.getItem(k) === 'balls') {
-              localStorage.setItem(k, '1');
-            }
-          }
-        } catch (_) {}
-        window.location.href = BALL_COST_URL;
-      }
-    }, true);
-  })();
-</script>
-                    <script>
-  document.addEventListener('DOMContentLoaded', () => {
-    const selectEl = document.currentScript.previousElementSibling?.querySelector('select')
-      || document.querySelector('select option[value="balls"]')?.parentElement;
-
-    if (!selectEl) return;
-
-    selectEl.addEventListener('change', (e) => {
-      if (e.target.value === 'balls') {
-        window.location.href = './balls-cost/index.html';
-      }
-    });
-  });
-</script>
+      
                     <option value="1">تروللي كامل (أذرع + بكرات + مسامير وبلي)</option>
                     <option value="2">تصنيع أذرع فقط</option>
                     <option value="3">تصنيع بكرات (عجل) فقط</option>
