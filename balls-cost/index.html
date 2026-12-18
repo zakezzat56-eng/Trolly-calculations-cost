@@ -251,6 +251,12 @@
       color: var(--accent);
     }
 
+    .btn.statement {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: var(--warning);
+      color: var(--warning);
+    }
+
     .note {
       font-size: 0.84rem;
       color: var(--muted);
@@ -259,11 +265,155 @@
       border-top: 1px dashed var(--border);
     }
 
+    /* نافذة بيان العميل */
+    .statement-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 999;
+    }
+
+    .statement-backdrop.open {
+      display: flex;
+    }
+
+    .statement-modal {
+      width: 100%;
+      max-width: 680px;
+      background: #ffffff;
+      color: #0f172a;
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      max-height: 92vh;
+      overflow-y: auto;
+    }
+
+    .statement-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      border-bottom: 2px solid #0f172a;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .statement-top h2 {
+      margin: 0;
+      font-size: 1.3rem;
+      color: #0f172a;
+    }
+
+    .statement-meta {
+      font-size: 0.9rem;
+      color: #334155;
+      margin-top: 4px;
+    }
+
+    .statement-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 16px;
+      font-size: 0.98rem;
+    }
+
+    .statement-table th,
+    .statement-table td {
+      border: 1px solid #cbd5e1;
+      padding: 11px 14px;
+      text-align: right;
+    }
+
+    .statement-table th {
+      background: #f1f5f9;
+      color: #0f172a;
+      width: 48%;
+    }
+
+    .statement-table td {
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .statement-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .statement-actions .btn {
+      color: #0f172a;
+      background: #f1f5f9;
+      border-color: #94a3b8;
+    }
+
+    .statement-actions .btn.primary {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #ffffff;
+    }
+
+    /* الطباعة العادية للصفحة */
     @media print {
-      body { background: #fff; color: #111827; padding: 0; }
-      .no-print { display: none !important; }
-      .card { background: #fff; border: 1px solid #cbd5e1; box-shadow: none; }
-      .stat, .field input { background: #f8fafc; color: #111827; border: 1px solid #cbd5e1; }
+      body:not(.printing-statement) {
+        background: #fff;
+        color: #111827;
+        padding: 0;
+      }
+
+      body:not(.printing-statement) .no-print,
+      body:not(.printing-statement) .statement-backdrop {
+        display: none !important;
+      }
+
+      body:not(.printing-statement) .card {
+        background: #fff;
+        border: 1px solid #cbd5e1;
+        box-shadow: none;
+      }
+
+      body:not(.printing-statement) .stat,
+      body:not(.printing-statement) .field input {
+        background: #f8fafc;
+        color: #111827;
+        border: 1px solid #cbd5e1;
+      }
+
+      /* طباعة بيان العميل فقط من الداخل */
+      body.printing-statement {
+        background: #ffffff !important;
+        padding: 0 !important;
+      }
+
+      body.printing-statement .container {
+        display: none !important;
+      }
+
+      body.printing-statement .statement-backdrop {
+        position: static !important;
+        display: block !important;
+        background: transparent !important;
+        padding: 0 !important;
+      }
+
+      body.printing-statement .statement-modal {
+        max-width: 100% !important;
+        max-height: none !important;
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+      }
+
+      body.printing-statement .statement-actions {
+        display: none !important;
+      }
     }
   </style>
 </head>
@@ -279,6 +429,7 @@
     <!-- شريط التحكم العلوي تحت الهيدر مباشرة -->
     <div class="toolbar-card no-print">
       <button type="button" class="btn primary" onclick="printReport()">🖨️ طباعة / حفظ PDF</button>
+      <button type="button" class="btn statement" onclick="openCustomerStatement()">📄 بيان العميل</button>
       <button type="button" class="btn success" onclick="exportToExcel()">📊 حفظ إكسل شيت (.xlsx)</button>
       <button type="button" class="btn" onclick="copySummary()">📋 نسخ ملخص الحساب</button>
       <button type="button" class="btn" onclick="resetBallCostOnly()">↺ إعادة الافتراضي</button>
@@ -389,6 +540,52 @@
         </div>
       </div>
       <div class="note" id="detailsInfo"></div>
+    </div>
+  </div>
+
+  <!-- بيان العميل المنبثق للطباعة من الداخل -->
+  <div class="statement-backdrop" id="statementBackdrop" onclick="if (event.target === this) closeCustomerStatement()">
+    <div class="statement-modal" id="statementModal">
+      <div class="statement-top">
+        <div>
+          <h2>بيان حساب حبات البلى — MASTER</h2>
+          <div class="statement-meta" id="stmtMeta"></div>
+        </div>
+        <div class="statement-actions">
+          <button type="button" class="btn primary" onclick="printCustomerStatement()">🖨️ طباعة البيان</button>
+          <button type="button" class="btn" onclick="copyStatementText()">📋 نسخ البيان</button>
+          <button type="button" class="btn" onclick="closeCustomerStatement()">✕ إغلاق</button>
+        </div>
+      </div>
+
+      <table class="statement-table">
+        <tbody>
+          <tr>
+            <th>سعر البلية الواحدة (بيع للعميل)</th>
+            <td id="stmtBallPrice">0.0000 ج.م</td>
+          </tr>
+          <tr>
+            <th>إجمالي عدد البلى</th>
+            <td id="stmtTotalBalls">0 بلية</td>
+          </tr>
+          <tr>
+            <th>الوزن الإجمالي</th>
+            <td id="stmtTotalWeight">0.000 كجم</td>
+          </tr>
+          <tr>
+            <th>نوع الوحدة والكمية</th>
+            <td id="stmtUnitQty">—</td>
+          </tr>
+          <tr>
+            <th>سعر الكيلو بيع للعميل</th>
+            <td id="stmtSellKg">0.00 ج.م</td>
+          </tr>
+          <tr>
+            <th>إجمالي البيع النهائي للعميل</th>
+            <td id="stmtTotalSell">0.00 ج.م</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   </div>
 
@@ -615,7 +812,51 @@
         `📦 تكلفة خام لـ <b>${unitName}</b>: <b>${formatNum(m.unitBuyCost, 3)} ج.م</b> | بيع: <b>${formatNum(m.unitSellPrice, 3)} ج.م</b> | بيع الحبة: <b>${formatNum(m.sellPerBall, 4)} ج.م</b> (وزن ثابت: <b>${FIXED_BALL_WEIGHT_GRAM} جم</b>)`;
     }
 
-    function printReport() { window.print(); }
+    function openCustomerStatement() {
+      const m = getMetrics();
+      const modeLabel = currentMode === 'pair' ? 'زوج بكر (ترول كامل)' : 'فردة بكر واحدة';
+      document.getElementById('stmtMeta').textContent =
+        `العميل: ${m.customerName || '—'} | التاريخ: ${m.calcDate}`;
+      document.getElementById('stmtBallPrice').textContent = `${formatNum(m.sellPerBall, 4)} ج.م`;
+      document.getElementById('stmtTotalBalls').textContent = `${formatNum(m.totalBalls, 0)} بلية`;
+      document.getElementById('stmtTotalWeight').textContent = `${formatNum(m.totalWeightKg, 3)} كجم`;
+      document.getElementById('stmtUnitQty').textContent = `${modeLabel} × ${formatNum(m.count, 0)}`;
+      document.getElementById('stmtSellKg').textContent = `${formatNum(m.sellPricePerKg, 2)} ج.م`;
+      document.getElementById('stmtTotalSell').textContent = `${formatNum(m.totalSellPrice, 2)} ج.م`;
+      document.getElementById('statementBackdrop').classList.add('open');
+    }
+
+    function closeCustomerStatement() {
+      document.getElementById('statementBackdrop').classList.remove('open');
+      document.body.classList.remove('printing-statement');
+    }
+
+    function printCustomerStatement() {
+      openCustomerStatement();
+      document.body.classList.add('printing-statement');
+      window.print();
+      setTimeout(() => {
+        document.body.classList.remove('printing-statement');
+      }, 250);
+    }
+
+    function copyStatementText() {
+      const m = getMetrics();
+      const text = [
+        `بيان حساب حبات البلى — MASTER`,
+        `العميل: ${m.customerName || '—'} | التاريخ: ${m.calcDate}`,
+        `سعر البلية: ${formatNum(m.sellPerBall, 4)} ج.م`,
+        `إجمالي عدد البلى: ${formatNum(m.totalBalls, 0)} بلية`,
+        `الوزن الإجمالي: ${formatNum(m.totalWeightKg, 3)} كجم`,
+        `إجمالي البيع النهائي: ${formatNum(m.totalSellPrice, 2)} ج.م`
+      ].join('\n');
+      navigator.clipboard?.writeText(text).then(() => alert('تم نسخ بيان العميل.')).catch(() => prompt('انسخ البيان يدوياً:', text));
+    }
+
+    function printReport() {
+      document.body.classList.remove('printing-statement');
+      window.print();
+    }
 
     function sanitizeFilename(name) {
       return (name || 'customer').replace(/[\\/:*?"<>|]+/g, '-').trim();
