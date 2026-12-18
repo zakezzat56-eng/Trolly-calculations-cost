@@ -316,23 +316,23 @@
         </div>
 
         <div class="field">
-          <label for="ballWeight">وزن البلية الواحدة (جرام)</label>
-          <input type="number" id="ballWeight" value="0.45" min="0" step="0.01" oninput="onWeightChange()" />
+          <label for="bagsToBuyInput">الأكياس المطلوب شراؤها الآن (18 كيس = 1 كجم)</label>
+          <input type="text" id="bagsToBuyInput" readonly tabindex="-1" />
         </div>
 
         <div class="field">
-          <label for="ballsPerKgInput">عدد البلى في الكيلو (تلقائي)</label>
-          <input type="number" id="ballsPerKgInput" readonly tabindex="-1" />
+          <label for="ballsPerKgInput">عدد البلى في الكيلو (وزن ثابت 0.442 جم)</label>
+          <input type="text" id="ballsPerKgInput" readonly tabindex="-1" />
         </div>
 
         <div class="field">
-          <label for="buyPricePerBall">سعر شراء الحبة الواحدة (ج.م)</label>
-          <input type="number" id="buyPricePerBall" value="0.054" min="0" step="0.0001" oninput="onPriceChange('buyBall')" />
+          <label for="buyPricePerBag">سعر شراء الكيس الواحد (ج.م)</label>
+          <input type="number" id="buyPricePerBag" value="7" min="0" step="0.1" oninput="onPriceChange('buyBag')" />
         </div>
 
         <div class="field">
-          <label for="buyPricePerKg">سعر الكيلو شراء (ج.م)</label>
-          <input type="number" id="buyPricePerKg" value="120" min="0" step="0.5" oninput="onPriceChange('buyKg')" />
+          <label for="buyPricePerKg">سعر الكيلو شراء — 18 كيس (ج.م)</label>
+          <input type="number" id="buyPricePerKg" value="126" min="0" step="0.5" oninput="onPriceChange('buyKg')" />
         </div>
 
         <div class="field">
@@ -356,12 +356,16 @@
       <div class="section-title">النتائج والحسابات</div>
       <div class="results-grid">
         <div class="stat blue">
-          <div class="label">إجمالي عدد حبات البلى</div>
-          <div class="value" id="totalBalls">0 بلية</div>
+          <div class="label">عايز تشتري كام كيس؟</div>
+          <div class="value" id="bagsToBuyStat">0 كيس</div>
         </div>
         <div class="stat blue">
           <div class="label">الوزن الإجمالي للبلى</div>
           <div class="value" id="totalWeight">0.000 كجم</div>
+        </div>
+        <div class="stat">
+          <div class="label">إجمالي عدد حبات البلى</div>
+          <div class="value" id="totalBalls">0 بلية</div>
         </div>
         <div class="stat">
           <div class="label">عدد البلى في الكيلو</div>
@@ -379,7 +383,7 @@
           <div class="label">صافي الربح (ج.م)</div>
           <div class="value" id="netProfit">0.00 ج.م</div>
         </div>
-        <div class="stat" style="grid-column: 1 / -1;">
+        <div class="stat">
           <div class="label">نسبة الربح على التكلفة</div>
           <div class="value" id="profitMargin">0.0%</div>
         </div>
@@ -389,7 +393,9 @@
   </div>
 
   <script>
-    const BALL_STORAGE_KEY = 'master_ball_cost_state_v1';
+    const BALL_STORAGE_KEY = 'master_ball_cost_state_v2';
+    const FIXED_BALL_WEIGHT_GRAM = 0.442;
+    const BAGS_PER_KG = 18;
 
     function safeNum(v) {
       const n = parseFloat(v);
@@ -413,10 +419,9 @@
       customerName: '',
       count: 1000,
       ballsPerUnit: 52,
-      ballWeight: 0.45,
-      buyPricePerKg: 120,
+      buyPricePerBag: 7,
+      buyPricePerKg: 126,
       sellPricePerKg: 160,
-      buyPricePerBall: null,
       sellPricePerBall: null,
       extraExpenses: 0
     };
@@ -440,10 +445,9 @@
         customerName: document.getElementById('customerName').value || '',
         count: safeNum(document.getElementById('trolleyCount').value),
         ballsPerUnit: safeNum(document.getElementById('ballsPerUnit').value),
-        ballWeight: safeNum(document.getElementById('ballWeight').value),
+        buyPricePerBag: safeNum(document.getElementById('buyPricePerBag').value),
         buyPricePerKg: safeNum(document.getElementById('buyPricePerKg').value),
         sellPricePerKg: safeNum(document.getElementById('sellPricePerKg').value),
-        buyPricePerBall: safeNum(document.getElementById('buyPricePerBall').value),
         sellPricePerBall: safeNum(document.getElementById('sellPricePerBall').value),
         extraExpenses: safeNum(document.getElementById('extraExpenses').value)
       };
@@ -451,58 +455,35 @@
     }
 
     function getBallsPerKg() {
-      const w = safeNum(document.getElementById('ballWeight').value);
-      return w > 0 ? 1000 / w : 0;
+      return 1000 / FIXED_BALL_WEIGHT_GRAM;
     }
 
-    function syncUnitPriceInputs(source) {
+    function syncPriceInputs(source) {
       if (isSyncing) return;
       isSyncing = true;
       try {
         const ballsPerKg = getBallsPerKg();
+        const buyBagEl = document.getElementById('buyPricePerBag');
         const buyKgEl = document.getElementById('buyPricePerKg');
-        const buyBallEl = document.getElementById('buyPricePerBall');
-        const sellKgEl = document.getElementById('sellPricePerKg');
         const sellBallEl = document.getElementById('sellPricePerBall');
+        const sellKgEl = document.getElementById('sellPricePerKg');
 
-        if (source === 'buyBall') {
-          buyKgEl.value = cleanDec(safeNum(buyBallEl.value) * ballsPerKg, 2);
+        if (source === 'buyBag') {
+          buyKgEl.value = cleanDec(safeNum(buyBagEl.value) * BAGS_PER_KG, 2);
         } else if (source === 'buyKg') {
-          buyBallEl.value = ballsPerKg > 0 ? cleanDec(safeNum(buyKgEl.value) / ballsPerKg, 5) : '0';
+          buyBagEl.value = cleanDec(safeNum(buyKgEl.value) / BAGS_PER_KG, 3);
         } else if (source === 'sellBall') {
           sellKgEl.value = cleanDec(safeNum(sellBallEl.value) * ballsPerKg, 2);
         } else if (source === 'sellKg') {
-          sellBallEl.value = ballsPerKg > 0 ? cleanDec(safeNum(sellKgEl.value) / ballsPerKg, 5) : '0';
-        } else if (source === 'weight') {
-          // عند تغيير وزن الحبة، نحدّث سعر الكيلو من سعر الحبة إذا كان موجوداً، وإلا نحسب سعر الحبة من الكيلو
-          const buyBall = safeNum(buyBallEl.value);
-          const sellBall = safeNum(sellBallEl.value);
-          if (buyBall > 0) {
-            buyKgEl.value = cleanDec(buyBall * ballsPerKg, 2);
-          } else {
-            buyBallEl.value = ballsPerKg > 0 ? cleanDec(safeNum(buyKgEl.value) / ballsPerKg, 5) : '0';
-          }
-          if (sellBall > 0) {
-            sellKgEl.value = cleanDec(sellBall * ballsPerKg, 2);
-          } else {
-            sellBallEl.value = ballsPerKg > 0 ? cleanDec(safeNum(sellKgEl.value) / ballsPerKg, 5) : '0';
-          }
-        } else {
-          buyBallEl.value = ballsPerKg > 0 ? cleanDec(safeNum(buyKgEl.value) / ballsPerKg, 5) : '0';
-          sellBallEl.value = ballsPerKg > 0 ? cleanDec(safeNum(sellKgEl.value) / ballsPerKg, 5) : '0';
+          sellBallEl.value = cleanDec(safeNum(sellKgEl.value) / ballsPerKg, 5);
         }
       } finally {
         isSyncing = false;
       }
     }
 
-    function onWeightChange() {
-      syncUnitPriceInputs('weight');
-      saveAndCalc();
-    }
-
     function onPriceChange(source) {
-      syncUnitPriceInputs(source);
+      syncPriceInputs(source);
       saveAndCalc();
     }
 
@@ -511,23 +492,26 @@
       document.getElementById('customerName').value = state.customerName || '';
       document.getElementById('trolleyCount').value = safeNum(state.count);
       document.getElementById('ballsPerUnit').value = safeNum(state.ballsPerUnit);
-      document.getElementById('ballWeight').value = safeNum(state.ballWeight);
-      document.getElementById('buyPricePerKg').value = safeNum(state.buyPricePerKg);
-      document.getElementById('sellPricePerKg').value = safeNum(state.sellPricePerKg);
       document.getElementById('extraExpenses').value = safeNum(state.extraExpenses);
 
       const ballsPerKg = getBallsPerKg();
-      if (typeof state.buyPricePerBall === 'number' && state.buyPricePerBall > 0) {
-        document.getElementById('buyPricePerBall').value = cleanDec(state.buyPricePerBall, 5);
-      } else {
-        document.getElementById('buyPricePerBall').value = ballsPerKg > 0 ? cleanDec(safeNum(state.buyPricePerKg) / ballsPerKg, 5) : '0';
-      }
+      const buyBagVal = typeof state.buyPricePerBag === 'number' && state.buyPricePerBag > 0
+        ? state.buyPricePerBag
+        : safeNum(state.buyPricePerKg) / BAGS_PER_KG;
+      const buyKgVal = typeof state.buyPricePerKg === 'number' && state.buyPricePerKg > 0
+        ? state.buyPricePerKg
+        : buyBagVal * BAGS_PER_KG;
 
-      if (typeof state.sellPricePerBall === 'number' && state.sellPricePerBall > 0) {
-        document.getElementById('sellPricePerBall').value = cleanDec(state.sellPricePerBall, 5);
-      } else {
-        document.getElementById('sellPricePerBall').value = ballsPerKg > 0 ? cleanDec(safeNum(state.sellPricePerKg) / ballsPerKg, 5) : '0';
-      }
+      document.getElementById('buyPricePerBag').value = cleanDec(buyBagVal, 3);
+      document.getElementById('buyPricePerKg').value = cleanDec(buyKgVal, 2);
+
+      const sellKgVal = safeNum(state.sellPricePerKg);
+      const sellBallVal = typeof state.sellPricePerBall === 'number' && state.sellPricePerBall > 0
+        ? state.sellPricePerBall
+        : sellKgVal / ballsPerKg;
+
+      document.getElementById('sellPricePerKg').value = cleanDec(sellKgVal, 2);
+      document.getElementById('sellPricePerBall').value = cleanDec(sellBallVal, 5);
 
       setMode(state.mode || 'pair', false);
     }
@@ -576,39 +560,45 @@
       const customerName = (document.getElementById('customerName').value || '').trim();
       const count = safeNum(document.getElementById('trolleyCount').value);
       const ballsPerUnit = safeNum(document.getElementById('ballsPerUnit').value);
-      const ballWeightGram = safeNum(document.getElementById('ballWeight').value);
+      const buyPricePerBag = safeNum(document.getElementById('buyPricePerBag').value);
       const buyPricePerKg = safeNum(document.getElementById('buyPricePerKg').value);
       const sellPricePerKg = safeNum(document.getElementById('sellPricePerKg').value);
+      const sellPerBall = safeNum(document.getElementById('sellPricePerBall').value);
       const extraExpenses = safeNum(document.getElementById('extraExpenses').value);
 
-      const ballsPerKg = ballWeightGram > 0 ? 1000 / ballWeightGram : 0;
-      const buyPerBall = safeNum(document.getElementById('buyPricePerBall').value);
-      const sellPerBall = safeNum(document.getElementById('sellPricePerBall').value);
-
+      const ballsPerKg = getBallsPerKg();
       const totalBalls = count * ballsPerUnit;
-      const totalWeightKg = (totalBalls * ballWeightGram) / 1000;
+      const totalWeightKg = (totalBalls * FIXED_BALL_WEIGHT_GRAM) / 1000;
+      const exactBags = totalWeightKg * BAGS_PER_KG;
+      const bagsToBuy = Math.ceil(exactBags);
+
       const totalBuyCost = totalWeightKg * buyPricePerKg;
       const totalCostWithExp = totalBuyCost + extraExpenses;
       const totalSellPrice = totalWeightKg * sellPricePerKg;
       const netProfit = totalSellPrice - totalCostWithExp;
       const marginPct = totalCostWithExp > 0 ? (netProfit / totalCostWithExp) * 100 : 0;
 
-      const unitWeightKg = (ballsPerUnit * ballWeightGram) / 1000;
+      const unitWeightKg = (ballsPerUnit * FIXED_BALL_WEIGHT_GRAM) / 1000;
       const unitBuyCost = unitWeightKg * buyPricePerKg;
       const unitSellPrice = unitWeightKg * sellPricePerKg;
 
       return {
-        calcDate, customerName, count, ballsPerUnit, ballWeightGram, buyPricePerKg, sellPricePerKg, extraExpenses,
-        totalBalls, totalWeightKg, totalBuyCost, totalCostWithExp, totalSellPrice,
-        netProfit, marginPct, unitBuyCost, unitSellPrice, ballsPerKg, buyPerBall, sellPerBall
+        calcDate, customerName, count, ballsPerUnit,
+        buyPricePerBag, buyPricePerKg, sellPricePerKg, sellPerBall, extraExpenses,
+        totalBalls, totalWeightKg, exactBags, bagsToBuy,
+        totalBuyCost, totalCostWithExp, totalSellPrice,
+        netProfit, marginPct, unitBuyCost, unitSellPrice, ballsPerKg
       };
     }
 
     function calculate() {
       const m = getMetrics();
-      document.getElementById('ballsPerKgInput').value = m.ballsPerKg > 0 ? m.ballsPerKg.toFixed(0) : '0';
-      document.getElementById('totalBalls').textContent = `${formatNum(m.totalBalls, 0)} بلية`;
+      document.getElementById('bagsToBuyInput').value = `${formatNum(m.bagsToBuy, 0)} كيس (دقيق: ${formatNum(m.exactBags, 1)})`;
+      document.getElementById('ballsPerKgInput').value = `${formatNum(m.ballsPerKg, 0)} بلية`;
+
+      document.getElementById('bagsToBuyStat').textContent = `${formatNum(m.bagsToBuy, 0)} كيس`;
       document.getElementById('totalWeight').textContent = `${formatNum(m.totalWeightKg, 3)} كجم`;
+      document.getElementById('totalBalls').textContent = `${formatNum(m.totalBalls, 0)} بلية`;
       document.getElementById('ballsPerKgStat').textContent = `${formatNum(m.ballsPerKg, 0)} بلية/كجم`;
       document.getElementById('totalCostWithExp').textContent = `${formatNum(m.totalCostWithExp, 2)} ج.م`;
       document.getElementById('totalSellPrice').textContent = `${formatNum(m.totalSellPrice, 2)} ج.م`;
@@ -621,9 +611,8 @@
 
       const unitName = currentMode === 'pair' ? 'الترول (الزوج)' : 'الفردة الواحدة';
       document.getElementById('detailsInfo').innerHTML =
-        `📦 تكلفة شراء خام لـ <b>${unitName}</b>: <b>${formatNum(m.unitBuyCost, 3)} ج.م</b> | بيع: <b>${formatNum(m.unitSellPrice, 3)} ج.م</b>` +
-        ` (شراء خام الكل: <b>${formatNum(m.totalBuyCost, 2)} ج.م</b> + مصاريف: <b>${formatNum(m.extraExpenses, 2)} ج.م</b>)<br>` +
-        `⚖️ الحبة (${m.ballWeightGram} جم): شراء <b>${formatNum(m.buyPerBall, 4)} ج.م</b> | بيع <b>${formatNum(m.sellPerBall, 4)} ج.م</b> — الكيلو ≈ <b>${formatNum(m.ballsPerKg, 0)} بلية</b>.`;
+        `🛍️ المطلوب شراؤه: <b>${formatNum(m.bagsToBuy, 0)} كيس</b> (بالضبط ${formatNum(m.exactBags, 2)} كيس — 18 كيس/كجم) | سعر الكيس: <b>${formatNum(m.buyPricePerBag, 2)} ج.م</b> (الكيلو: <b>${formatNum(m.buyPricePerKg, 2)} ج.م</b>)<br>` +
+        `📦 تكلفة خام لـ <b>${unitName}</b>: <b>${formatNum(m.unitBuyCost, 3)} ج.م</b> | بيع: <b>${formatNum(m.unitSellPrice, 3)} ج.م</b> | بيع الحبة: <b>${formatNum(m.sellPerBall, 4)} ج.م</b> (وزن ثابت: <b>${FIXED_BALL_WEIGHT_GRAM} جم</b>)`;
     }
 
     function printReport() { window.print(); }
@@ -644,12 +633,14 @@
         ['نوع الحساب', modeLabel],
         ['الكمية', m.count],
         ['عدد حبات البلى في الوحدة', m.ballsPerUnit],
-        ['وزن البلية الواحدة (جم)', m.ballWeightGram],
+        ['وزن البلية الواحدة الثابت (جم)', FIXED_BALL_WEIGHT_GRAM],
         ['عدد البلى في الكيلو', Number(m.ballsPerKg.toFixed(0))],
         ['إجمالي عدد حبات البلى', m.totalBalls],
         ['الوزن الإجمالي (كجم)', Number(m.totalWeightKg.toFixed(3))],
-        ['سعر شراء الحبة (ج.م)', Number(m.buyPerBall.toFixed(4))],
-        ['سعر الكيلو شراء (ج.م)', Number(m.buyPricePerKg.toFixed(2))],
+        ['الأكياس المطلوب شراؤها (مقرب)', m.bagsToBuy],
+        ['الأكياس المطلوب شراؤها (دقيق)', Number(m.exactBags.toFixed(2))],
+        ['سعر شراء الكيس (ج.م)', Number(m.buyPricePerBag.toFixed(3))],
+        ['سعر الكيلو شراء — 18 كيس (ج.م)', Number(m.buyPricePerKg.toFixed(2))],
         ['سعر بيع الحبة (ج.م)', Number(m.sellPerBall.toFixed(4))],
         ['سعر الكيلو بيع للعميل (ج.م)', Number(m.sellPricePerKg.toFixed(2))],
         ['إجمالي التكلفة شامل المصاريف (ج.م)', Number(m.totalCostWithExp.toFixed(2))],
@@ -660,7 +651,7 @@
 
       if (window.XLSX) {
         const ws = XLSX.utils.aoa_to_sheet(rows);
-        ws['!cols'] = [{ wch: 38 }, { wch: 24 }];
+        ws['!cols'] = [{ wch: 40 }, { wch: 24 }];
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'حساب البلى');
         XLSX.writeFile(wb, `${baseName}.xlsx`);
@@ -685,9 +676,9 @@
       const text = [
         `حساب تكلفة حبات البلى (${modeLabel})`,
         `التاريخ: ${m.calcDate} | العميل: ${m.customerName || '—'}`,
-        `عدد البلى في الكيلو: ${formatNum(m.ballsPerKg, 0)} بلية/كجم`,
+        `المطلوب شراؤه: ${formatNum(m.bagsToBuy, 0)} كيس (18 كيس = 1 كجم)`,
         `إجمالي البلى: ${formatNum(m.totalBalls, 0)} بلية | الوزن: ${formatNum(m.totalWeightKg, 3)} كجم`,
-        `سعر الحبة شراء: ${formatNum(m.buyPerBall, 4)} ج.م | الكيلو: ${formatNum(m.buyPricePerKg, 2)} ج.م`,
+        `سعر الكيس شراء: ${formatNum(m.buyPricePerBag, 2)} ج.م | الكيلو: ${formatNum(m.buyPricePerKg, 2)} ج.م`,
         `سعر الحبة بيع: ${formatNum(m.sellPerBall, 4)} ج.م | الكيلو: ${formatNum(m.sellPricePerKg, 2)} ج.م`,
         `إجمالي التكلفة: ${formatNum(m.totalCostWithExp, 2)} ج.م | البيع: ${formatNum(m.totalSellPrice, 2)} ج.م`,
         `صافي الربح: ${formatNum(m.netProfit, 2)} ج.م (${formatNum(m.marginPct, 1)}%)`
