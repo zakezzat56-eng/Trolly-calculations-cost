@@ -276,6 +276,7 @@
       </div>
     </div>
 
+    <!-- شريط التحكم العلوي تحت الهيدر مباشرة -->
     <div class="toolbar-card no-print">
       <button type="button" class="btn primary" onclick="printReport()">🖨️ طباعة / حفظ PDF</button>
       <button type="button" class="btn success" onclick="exportToExcel()">📊 حفظ إكسل شيت (.xlsx)</button>
@@ -395,6 +396,11 @@
       return Number.isFinite(n) && n >= 0 ? n : 0;
     }
 
+    function cleanDec(num, decimals) {
+      if (!Number.isFinite(num) || num === 0) return '0';
+      return Number(num.toFixed(decimals)).toString();
+    }
+
     function getTodayISO() {
       const d = new Date();
       const pad = (n) => String(n).padStart(2, '0');
@@ -410,6 +416,8 @@
       ballWeight: 0.45,
       buyPricePerKg: 120,
       sellPricePerKg: 160,
+      buyPricePerBall: null,
+      sellPricePerBall: null,
       extraExpenses: 0
     };
 
@@ -435,6 +443,8 @@
         ballWeight: safeNum(document.getElementById('ballWeight').value),
         buyPricePerKg: safeNum(document.getElementById('buyPricePerKg').value),
         sellPricePerKg: safeNum(document.getElementById('sellPricePerKg').value),
+        buyPricePerBall: safeNum(document.getElementById('buyPricePerBall').value),
+        sellPricePerBall: safeNum(document.getElementById('sellPricePerBall').value),
         extraExpenses: safeNum(document.getElementById('extraExpenses').value)
       };
       try { localStorage.setItem(BALL_STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
@@ -456,16 +466,30 @@
         const sellBallEl = document.getElementById('sellPricePerBall');
 
         if (source === 'buyBall') {
-          buyKgEl.value = (safeNum(buyBallEl.value) * ballsPerKg).toFixed(2);
+          buyKgEl.value = cleanDec(safeNum(buyBallEl.value) * ballsPerKg, 2);
         } else if (source === 'buyKg') {
-          buyBallEl.value = ballsPerKg > 0 ? (safeNum(buyKgEl.value) / ballsPerKg).toFixed(4) : '0';
+          buyBallEl.value = ballsPerKg > 0 ? cleanDec(safeNum(buyKgEl.value) / ballsPerKg, 5) : '0';
         } else if (source === 'sellBall') {
-          sellKgEl.value = (safeNum(sellBallEl.value) * ballsPerKg).toFixed(2);
+          sellKgEl.value = cleanDec(safeNum(sellBallEl.value) * ballsPerKg, 2);
         } else if (source === 'sellKg') {
-          sellBallEl.value = ballsPerKg > 0 ? (safeNum(sellKgEl.value) / ballsPerKg).toFixed(4) : '0';
+          sellBallEl.value = ballsPerKg > 0 ? cleanDec(safeNum(sellKgEl.value) / ballsPerKg, 5) : '0';
+        } else if (source === 'weight') {
+          // عند تغيير وزن الحبة، نحدّث سعر الكيلو من سعر الحبة إذا كان موجوداً، وإلا نحسب سعر الحبة من الكيلو
+          const buyBall = safeNum(buyBallEl.value);
+          const sellBall = safeNum(sellBallEl.value);
+          if (buyBall > 0) {
+            buyKgEl.value = cleanDec(buyBall * ballsPerKg, 2);
+          } else {
+            buyBallEl.value = ballsPerKg > 0 ? cleanDec(safeNum(buyKgEl.value) / ballsPerKg, 5) : '0';
+          }
+          if (sellBall > 0) {
+            sellKgEl.value = cleanDec(sellBall * ballsPerKg, 2);
+          } else {
+            sellBallEl.value = ballsPerKg > 0 ? cleanDec(safeNum(sellKgEl.value) / ballsPerKg, 5) : '0';
+          }
         } else {
-          buyBallEl.value = ballsPerKg > 0 ? (safeNum(buyKgEl.value) / ballsPerKg).toFixed(4) : '0';
-          sellBallEl.value = ballsPerKg > 0 ? (safeNum(sellKgEl.value) / ballsPerKg).toFixed(4) : '0';
+          buyBallEl.value = ballsPerKg > 0 ? cleanDec(safeNum(buyKgEl.value) / ballsPerKg, 5) : '0';
+          sellBallEl.value = ballsPerKg > 0 ? cleanDec(safeNum(sellKgEl.value) / ballsPerKg, 5) : '0';
         }
       } finally {
         isSyncing = false;
@@ -491,7 +515,20 @@
       document.getElementById('buyPricePerKg').value = safeNum(state.buyPricePerKg);
       document.getElementById('sellPricePerKg').value = safeNum(state.sellPricePerKg);
       document.getElementById('extraExpenses').value = safeNum(state.extraExpenses);
-      syncUnitPriceInputs('init');
+
+      const ballsPerKg = getBallsPerKg();
+      if (typeof state.buyPricePerBall === 'number' && state.buyPricePerBall > 0) {
+        document.getElementById('buyPricePerBall').value = cleanDec(state.buyPricePerBall, 5);
+      } else {
+        document.getElementById('buyPricePerBall').value = ballsPerKg > 0 ? cleanDec(safeNum(state.buyPricePerKg) / ballsPerKg, 5) : '0';
+      }
+
+      if (typeof state.sellPricePerBall === 'number' && state.sellPricePerBall > 0) {
+        document.getElementById('sellPricePerBall').value = cleanDec(state.sellPricePerBall, 5);
+      } else {
+        document.getElementById('sellPricePerBall').value = ballsPerKg > 0 ? cleanDec(safeNum(state.sellPricePerKg) / ballsPerKg, 5) : '0';
+      }
+
       setMode(state.mode || 'pair', false);
     }
 
