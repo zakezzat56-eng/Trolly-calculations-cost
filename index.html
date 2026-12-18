@@ -102,6 +102,20 @@
             <div class="flex items-center gap-3 w-full sm:w-auto">
                 <span class="bg-indigo-100 text-indigo-700 p-2.5 rounded-xl font-bold text-sm">حالة التصنيع:</span>
                 <select id="mode" onchange="onModeChange()" class="flex-1 sm:w-80 bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-800 font-bold focus:ring-2 focus:ring-indigo-500 outline-none">
+                    <script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const selectEl = document.currentScript.previousElementSibling?.querySelector('select')
+      || document.querySelector('select option[value="balls"]')?.parentElement;
+
+    if (!selectEl) return;
+
+    selectEl.addEventListener('change', (e) => {
+      if (e.target.value === 'balls') {
+        window.location.href = './balls-cost/index.html';
+      }
+    });
+  });
+</script>
                     <option value="1">تروللي كامل (أذرع + بكرات + مسامير وبلي)</option>
                     <option value="2">تصنيع أذرع فقط</option>
                     <option value="3">تصنيع بكرات (عجل) فقط</option>
