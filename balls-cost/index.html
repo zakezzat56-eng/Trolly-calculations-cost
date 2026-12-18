@@ -266,6 +266,12 @@
       color: var(--warning);
     }
 
+    .btn.purple {
+      background: rgba(168, 85, 247, 0.16);
+      border-color: #a855f7;
+      color: #d8b4fe;
+    }
+
     .btn.danger {
       background: rgba(239, 68, 68, 0.14);
       border-color: rgba(239, 68, 68, 0.6);
@@ -360,7 +366,7 @@
       font-size: 0.92rem;
     }
 
-    /* نافذة بيان العميل */
+    /* نوافذ البيانات المنبثقة */
     .statement-backdrop {
       position: fixed;
       inset: 0;
@@ -378,7 +384,7 @@
 
     .statement-modal {
       width: 100%;
-      max-width: 720px;
+      max-width: 760px;
       background: #ffffff;
       color: #0f172a;
       border-radius: 16px;
@@ -444,20 +450,19 @@
       width: 100%;
       border-collapse: collapse;
       margin-bottom: 16px;
-      font-size: 0.98rem;
+      font-size: 0.95rem;
     }
 
     .statement-table th,
     .statement-table td {
       border: 1px solid #cbd5e1;
-      padding: 11px 14px;
+      padding: 10px 12px;
       text-align: right;
     }
 
     .statement-table th {
       background: #f1f5f9;
       color: #0f172a;
-      width: 48%;
     }
 
     .statement-table td {
@@ -484,48 +489,80 @@
       color: #ffffff;
     }
 
+    .customer-kpis {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    @media (min-width: 600px) {
+      .customer-kpis {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .customer-kpi {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .customer-kpi .k-label {
+      font-size: 0.78rem;
+      color: #475569;
+    }
+
+    .customer-kpi .k-val {
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: #0f172a;
+      margin-top: 2px;
+    }
+
     @media print {
-      body:not(.printing-statement) {
+      body:not(.printing-statement):not(.printing-all-customers) {
         background: #fff;
         color: #111827;
         padding: 0;
       }
 
-      body:not(.printing-statement) .no-print,
-      body:not(.printing-statement) .statement-backdrop {
+      body:not(.printing-statement):not(.printing-all-customers) .no-print,
+      body:not(.printing-statement):not(.printing-all-customers) .statement-backdrop {
         display: none !important;
       }
 
-      body:not(.printing-statement) .card {
+      body:not(.printing-statement):not(.printing-all-customers) .card {
         background: #fff;
         border: 1px solid #cbd5e1;
         box-shadow: none;
       }
 
-      body:not(.printing-statement) .stat,
-      body:not(.printing-statement) .field input {
+      body:not(.printing-statement):not(.printing-all-customers) .stat,
+      body:not(.printing-statement):not(.printing-all-customers) .field input {
         background: #f8fafc;
         color: #111827;
         border: 1px solid #cbd5e1;
       }
 
-      body.printing-statement {
-        background: #ffffff !important;
-        padding: 0 !important;
-      }
-
-      body.printing-statement .container {
+      body.printing-statement .container,
+      body.printing-statement #allCustomersBackdrop,
+      body.printing-all-customers .container,
+      body.printing-all-customers #statementBackdrop {
         display: none !important;
       }
 
-      body.printing-statement .statement-backdrop {
+      body.printing-statement #statementBackdrop,
+      body.printing-all-customers #allCustomersBackdrop {
         position: static !important;
         display: block !important;
         background: transparent !important;
         padding: 0 !important;
       }
 
-      body.printing-statement .statement-modal {
+      body.printing-statement .statement-modal,
+      body.printing-all-customers .statement-modal {
         max-width: 100% !important;
         max-height: none !important;
         box-shadow: none !important;
@@ -534,7 +571,9 @@
       }
 
       body.printing-statement .statement-actions,
-      body.printing-statement .statement-picker {
+      body.printing-statement .statement-picker,
+      body.printing-all-customers .statement-actions,
+      body.printing-all-customers .statement-picker {
         display: none !important;
       }
     }
@@ -552,6 +591,7 @@
     <div class="toolbar-card no-print">
       <button type="button" class="btn primary" onclick="printReport()">🖨️ طباعة / حفظ PDF</button>
       <button type="button" class="btn statement" onclick="openCustomerStatement()">📄 بيان العميل</button>
+      <button type="button" class="btn purple" onclick="openAllCustomersStatement()">📋 بيان كل العملاء</button>
       <button type="button" class="btn success" onclick="saveSaleRecord()">💾 حفظ العملية</button>
       <button type="button" class="btn success" onclick="exportToExcel()">📊 حفظ إكسل شيت (.xlsx)</button>
       <button type="button" class="btn" onclick="copySummary()">📋 نسخ ملخص الحساب</button>
@@ -714,7 +754,7 @@
     </div>
   </div>
 
-  <!-- بيان العميل المنبثق مع قائمة اختيار كل عميل على حدة -->
+  <!-- بيان العميل المنبثق -->
   <div class="statement-backdrop" id="statementBackdrop" onclick="if (event.target === this) closeCustomerStatement()">
     <div class="statement-modal" id="statementModal">
       <div class="statement-top">
@@ -725,7 +765,6 @@
         <div class="statement-actions">
           <button type="button" class="btn primary" onclick="printCustomerStatement()">🖨️ طباعة البيان</button>
           <button type="button" class="btn" onclick="copyStatementText()">📋 نسخ البيان</button>
-          <button type="button" class="btn" onclick="copyAllCustomersStatements()">📋 كل العملاء</button>
           <button type="button" class="btn" onclick="closeCustomerStatement()">✕ إغلاق</button>
         </div>
       </div>
@@ -765,6 +804,37 @@
           </tr>
         </tbody>
       </table>
+    </div>
+  </div>
+
+  <!-- بيان كل العملاء مع اختيار العميل لعرض ملخصه -->
+  <div class="statement-backdrop" id="allCustomersBackdrop" onclick="if (event.target === this) closeAllCustomersStatement()">
+    <div class="statement-modal" id="allCustomersModal">
+      <div class="statement-top">
+        <div>
+          <h2>بيان كل العملاء — MASTER</h2>
+          <div class="statement-meta" id="allCustomersMeta"></div>
+        </div>
+        <div class="statement-actions">
+          <button type="button" class="btn primary" onclick="printAllCustomersView()">🖨️ طباعة المعروض</button>
+          <button type="button" class="btn" onclick="copySelectedCustomerSummary()">📋 نسخ الملخص</button>
+          <button type="button" class="btn" onclick="closeAllCustomersStatement()">✕ إغلاق</button>
+        </div>
+      </div>
+
+      <div class="statement-picker">
+        <label for="allCustomersSelect">قائمة العملاء:</label>
+        <select id="allCustomersSelect" onchange="renderAllCustomersView()"></select>
+      </div>
+
+      <div class="customer-kpis" id="allCustomersKpis"></div>
+
+      <div class="table-wrap" style="border-color:#cbd5e1;">
+        <table class="statement-table" style="margin-bottom:0;">
+          <thead id="allCustomersHead"></thead>
+          <tbody id="allCustomersBody"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 
@@ -1207,6 +1277,7 @@
 
     function printCustomerStatement() {
       document.getElementById('statementBackdrop').classList.add('open');
+      document.body.classList.remove('printing-all-customers');
       document.body.classList.add('printing-statement');
       window.print();
       setTimeout(() => {
@@ -1227,17 +1298,161 @@
       navigator.clipboard?.writeText(text).then(() => alert('تم نسخ بيان العميل.')).catch(() => prompt('انسخ البيان يدوياً:', text));
     }
 
-    function copyAllCustomersStatements() {
+    function groupCustomers(records) {
+      const map = new Map();
+      records.forEach((r) => {
+        const name = (r.customerName || 'عميل بدون اسم').trim();
+        if (!map.has(name)) {
+          map.set(name, {
+            name,
+            ordersCount: 0,
+            totalBalls: 0,
+            totalWeightKg: 0,
+            totalSellPrice: 0,
+            netProfit: 0,
+            lastDate: r.calcDate || '—',
+            records: []
+          });
+        }
+        const g = map.get(name);
+        g.ordersCount += 1;
+        g.totalBalls += safeNum(r.totalBalls);
+        g.totalWeightKg += safeNum(r.totalWeightKg);
+        g.totalSellPrice += safeNum(r.totalSellPrice);
+        g.netProfit += safeNum(r.netProfit);
+        if (r.calcDate && r.calcDate > g.lastDate) g.lastDate = r.calcDate;
+        g.records.push(r);
+      });
+      return Array.from(map.values());
+    }
+
+    function openAllCustomersStatement() {
       const records = loadSalesLedger();
-      if (!records.length) {
-        alert('لا توجد عمليات محفوظة للعملاء.');
+      const groups = groupCustomers(records);
+      const select = document.getElementById('allCustomersSelect');
+
+      const opts = [
+        `<option value="__ALL__">ملخص كل العملاء (${groups.length} عميل)</option>`,
+        ...groups.map((g) =>
+          `<option value="${escapeHtml(g.name)}">${escapeHtml(g.name)} (${g.ordersCount} عملية — ${formatNum(g.totalSellPrice, 2)} ج.م)</option>`
+        )
+      ];
+      select.innerHTML = opts.join('');
+      select.value = groups.length ? groups[0].name : '__ALL__';
+
+      renderAllCustomersView();
+      document.getElementById('allCustomersBackdrop').classList.add('open');
+    }
+
+    function closeAllCustomersStatement() {
+      document.getElementById('allCustomersBackdrop').classList.remove('open');
+      document.body.classList.remove('printing-all-customers');
+    }
+
+    function renderAllCustomersView() {
+      const records = loadSalesLedger();
+      const groups = groupCustomers(records);
+      const selected = document.getElementById('allCustomersSelect').value;
+      const metaEl = document.getElementById('allCustomersMeta');
+      const kpisEl = document.getElementById('allCustomersKpis');
+      const headEl = document.getElementById('allCustomersHead');
+      const bodyEl = document.getElementById('allCustomersBody');
+
+      if (!groups.length) {
+        metaEl.textContent = 'لا توجد عمليات محفوظة بعد';
+        kpisEl.innerHTML = '';
+        headEl.innerHTML = '';
+        bodyEl.innerHTML = `<tr><td style="text-align:center; padding:18px;">احفظ عملية أولاً من زر «💾 حفظ العملية».</td></tr>`;
         return;
       }
-      const text = records.map((r, i) => [
-        `${i + 1}) ${r.customerName || 'عميل'} (${r.calcDate})`,
-        `   سعر البلية: ${formatNum(r.sellPerBall, 4)} ج.م | عدد البلى: ${formatNum(r.totalBalls, 0)} | الوزن: ${formatNum(r.totalWeightKg, 3)} كجم | الإجمالي: ${formatNum(r.totalSellPrice, 2)} ج.م`
-      ].join('\n')).join('\n\n');
-      navigator.clipboard?.writeText(text).then(() => alert('تم نسخ بيانات كل العملاء.')).catch(() => prompt('انسخ البيانات يدوياً:', text));
+
+      if (selected === '__ALL__') {
+        const sumBalls = groups.reduce((s, g) => s + g.totalBalls, 0);
+        const sumWeight = groups.reduce((s, g) => s + g.totalWeightKg, 0);
+        const sumSell = groups.reduce((s, g) => s + g.totalSellPrice, 0);
+        const sumProfit = groups.reduce((s, g) => s + g.netProfit, 0);
+
+        metaEl.textContent = `إجمالي العملاء: ${groups.length} | إجمالي العمليات: ${records.length}`;
+        kpisEl.innerHTML = `
+          <div class="customer-kpi"><div class="k-label">إجمالي البلى</div><div class="k-val">${formatNum(sumBalls, 0)}</div></div>
+          <div class="customer-kpi"><div class="k-label">الوزن الإجمالي</div><div class="k-val">${formatNum(sumWeight, 3)} كجم</div></div>
+          <div class="customer-kpi"><div class="k-label">إجمالي المبيعات</div><div class="k-val">${formatNum(sumSell, 2)} ج.م</div></div>
+          <div class="customer-kpi"><div class="k-label">صافي الربح</div><div class="k-val">${formatNum(sumProfit, 2)} ج.م</div></div>
+        `;
+        headEl.innerHTML = `<tr><th>العميل</th><th>العمليات</th><th>عدد البلى</th><th>الوزن</th><th>إجمالي البيع</th><th>صافي الربح</th></tr>`;
+        bodyEl.innerHTML = groups.map((g) => `
+          <tr>
+            <td>${escapeHtml(g.name)}</td>
+            <td>${formatNum(g.ordersCount, 0)}</td>
+            <td>${formatNum(g.totalBalls, 0)}</td>
+            <td>${formatNum(g.totalWeightKg, 3)} كجم</td>
+            <td>${formatNum(g.totalSellPrice, 2)} ج.م</td>
+            <td>${formatNum(g.netProfit, 2)} ج.م</td>
+          </tr>
+        `).join('');
+        return;
+      }
+
+      const g = groups.find((item) => item.name === selected) || groups[0];
+      const avgBallPrice = g.totalBalls > 0 ? g.totalSellPrice / g.totalBalls : 0;
+
+      metaEl.textContent = `العميل: ${g.name} | آخر تاريخ: ${g.lastDate} | عدد العمليات: ${g.ordersCount}`;
+      kpisEl.innerHTML = `
+        <div class="customer-kpi"><div class="k-label">سعر البلية (متوسط)</div><div class="k-val">${formatNum(avgBallPrice, 4)} ج.م</div></div>
+        <div class="customer-kpi"><div class="k-label">إجمالي عدد البلى</div><div class="k-val">${formatNum(g.totalBalls, 0)}</div></div>
+        <div class="customer-kpi"><div class="k-label">الوزن الإجمالي</div><div class="k-val">${formatNum(g.totalWeightKg, 3)} كجم</div></div>
+        <div class="customer-kpi"><div class="k-label">إجمالي البيع</div><div class="k-val">${formatNum(g.totalSellPrice, 2)} ج.م</div></div>
+      `;
+      headEl.innerHTML = `<tr><th>التاريخ</th><th>النوع والكمية</th><th>عدد البلى</th><th>الوزن</th><th>سعر البلية</th><th>إجمالي البيع</th></tr>`;
+      bodyEl.innerHTML = g.records.map((r) => `
+        <tr>
+          <td>${escapeHtml(r.calcDate || '—')}</td>
+          <td>${escapeHtml(r.modeLabel || '—')} × ${formatNum(r.count, 0)}</td>
+          <td>${formatNum(r.totalBalls, 0)}</td>
+          <td>${formatNum(r.totalWeightKg, 3)} كجم</td>
+          <td>${formatNum(r.sellPerBall, 4)} ج.م</td>
+          <td>${formatNum(r.totalSellPrice, 2)} ج.م</td>
+        </tr>
+      `).join('');
+    }
+
+    function copySelectedCustomerSummary() {
+      const records = loadSalesLedger();
+      const groups = groupCustomers(records);
+      const selected = document.getElementById('allCustomersSelect').value;
+
+      if (!groups.length) return;
+
+      let text = '';
+      if (selected === '__ALL__') {
+        text = groups.map((g, i) =>
+          `${i + 1}) ${g.name}: ${g.ordersCount} عملية | ${formatNum(g.totalBalls, 0)} بلية | ${formatNum(g.totalWeightKg, 3)} كجم | ${formatNum(g.totalSellPrice, 2)} ج.م`
+        ).join('\n');
+      } else {
+        const g = groups.find((item) => item.name === selected) || groups[0];
+        const avgBallPrice = g.totalBalls > 0 ? g.totalSellPrice / g.totalBalls : 0;
+        text = [
+          `ملخص العميل: ${g.name}`,
+          `عدد العمليات: ${g.ordersCount}`,
+          `سعر البلية (متوسط): ${formatNum(avgBallPrice, 4)} ج.م`,
+          `إجمالي عدد البلى: ${formatNum(g.totalBalls, 0)} بلية`,
+          `الوزن الإجمالي: ${formatNum(g.totalWeightKg, 3)} كجم`,
+          `إجمالي البيع: ${formatNum(g.totalSellPrice, 2)} ج.م`,
+          `صافي الربح: ${formatNum(g.netProfit, 2)} ج.م`
+        ].join('\n');
+      }
+
+      navigator.clipboard?.writeText(text).then(() => alert('تم نسخ الملخص.')).catch(() => prompt('انسخ الملخص يدوياً:', text));
+    }
+
+    function printAllCustomersView() {
+      document.getElementById('allCustomersBackdrop').classList.add('open');
+      document.body.classList.remove('printing-statement');
+      document.body.classList.add('printing-all-customers');
+      window.print();
+      setTimeout(() => {
+        document.body.classList.remove('printing-all-customers');
+      }, 250);
     }
 
     function deleteSaleById(id) {
@@ -1291,7 +1506,7 @@
     }
 
     function printReport() {
-      document.body.classList.remove('printing-statement');
+      document.body.classList.remove('printing-statement', 'printing-all-customers');
       window.print();
     }
 
