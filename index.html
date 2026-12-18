@@ -1097,5 +1097,13 @@
             buildInputs();
         }
     </script>
+    <script>
+  document.addEventListener('change', function (e) {
+    if (e.target && e.target.tagName === 'SELECT' && e.target.value === 'balls') {
+      e.target.value = '1';
+      window.location.href = 'balls-cost/index.html';
+    }
+  });
+</script>
 </body>
 </html>
